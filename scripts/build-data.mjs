@@ -441,8 +441,11 @@ function nearestShore(poly, tx,tz){ // point on edge nearest target
 const lakePoly=land.find(l=>l.c==='water'&&/Капішчанскае|Копыщ/i.test(l.n));
 let lakeSpot=[790,690];
 if(lakePoly){const c=centroid(lakePoly.p); lakeSpot=nearestShore(lakePoly.p, c[0]-40, c[1]-40); const p=pushOutOfBuildings(lakeSpot[0],lakeSpot[1],2.5); if(pointInPoly(p[0],p[1],lakePoly.p)){ let best=1e9,bp=lakeSpot; for(let i=0;i<lakePoly.p.length;i++){const a=lakePoly.p[i];for(const off of [[4,-4],[-4,4],[4,4],[-4,-4]]){const q=[a[0]+off[0],a[1]+off[1]];if(!pointInPoly(q[0],q[1],lakePoly.p)){const d=Math.hypot(q[0]-c[0]+40,q[1]-c[1]+40);if(d<best){best=d;bp=q;}}}} lakeSpot=bp; } else lakeSpot=p; lakeSpot=[r1(lakeSpot[0]),r1(lakeSpot[1])]; }
-const propPoly=land.find(l=>l.c==='playground'&&Math.abs(centroid(l.p)[0]-(-253))<40&&Math.abs(centroid(l.p)[1]-(-414))<40);
-let propSpot=propPoly?centroid(propPoly.p):[-253,-414];
+// «Пропеллер» — большая дворовая площадка в Авиа-квартале (крупнейший playground в северо-западной части района)
+const propCands=land.filter(l=>l.c==='playground'&&l.a>700&&(()=>{const c=centroid(l.p);return c[0]<-350&&c[0]>-650&&c[1]>-450&&c[1]<-150;})());
+propCands.sort((a,b)=>b.a-a.a);
+const propPoly=propCands[0]||land.filter(l=>l.c==='playground').sort((a,b)=>b.a-a.a)[0];
+let propSpot=propPoly?centroid(propPoly.p):[-497,-299];
 propSpot=pushOutOfBuildings(propSpot[0],propSpot[1],2.0);
 function ll2(name){return proj(0,0);}
 const lm=(id,name,cat,sub,x,z,addr,desc,extra={})=>({id,name,cat,sub,x:r1(x),z:r1(z),addr,desc,landmark:1,...extra});
@@ -459,16 +462,21 @@ const landmarks=[
  lm('propeller','Площадка «Пропеллер»','landmark','playground',propSpot[0],propSpot[1],'Авиа-квартал','Детская площадка в центре Авиа-квартала, посвящённая истории аэроклуба.'),
  lm('lake','Копыщанское озеро','landmark','lake',lakeSpot[0],lakeSpot[1],'Копыщанское лесничество','Лесное озеро на востоке Копище — место тихих прогулок.'),
  lm('school1','Средняя школа №1','landmark','school',267,342,'Авиационная ул., 2','Первая средняя школа деревни Копище.'),
- lm('private_sector','Частный сектор: улица Лопатина','landmark','village',742,-156,'ул. Лопатина','Старое Копище: частные дома с садами, огородами и хозяйственными постройками вдоль Лопатина, Лесной, Солнечной и соседних улиц.'),
+ lm('private_sector','Старое Копище: частный сектор','landmark','village',494,-938,'улицы Лесная, Криничная, Южная','Северная часть Копища: десятки частных домов с садами, огородами, теплицами и хозяйственными постройками. Здесь деревня сохранила деревенский уклад рядом с высотками Новой Боровой.'),
+ lm('lopatina','Улица Лопатина','landmark','street',738,-160,'ул. Лопатина','Одна из старейших улиц Копища: тянется от Новой Боровой мимо церкви Благовещения и частных домов на юго-восток.'),
 ];
 // normalize landmarks: push out of buildings if needed
 for(const l of landmarks){if(pointInBuilding(l.x,l.z,0)>=0){const q=pushOutOfBuildings(l.x,l.z,2.5);l.x=q[0];l.z=q[1];}}
+// remove generic OSM POIs that duplicate curated landmarks (same school, fountain, church, mural...)
+const cleanPois=poisFinal.filter(p=>{
+  for(const l of landmarks){ if(Math.hypot(p.x-l.x,p.z-l.z)<16 && (['school','clinic','art'].includes(p.cat)||/школ|костёл|церков|фонтан|мемориал|мурал|скульптур|озер|лопат/i.test(p.name))) return false; }
+  return true;
+});
 // combine POIs + landmarks for lookup; mark mission POIs with stable ids
-function findPoiBy(re){return poisFinal.find(p=>re.test(p.name));}
+function findPoiBy(re){return cleanPois.find(p=>re.test(p.name));}
 const missionIds={prosta_kava:findPoiBy(/^Prosta Kava/i), gippo:findPoiBy(/^Гиппо/i)||findPoiBy(/^Gippo/i)};
 for(const [mid,p] of Object.entries(missionIds)){ if(p){p.mid=mid;} }
-// ensure Prosta Kava coordinates correspond to Aviatsionnaya 19 (OSM curated point is closest to that address)
-const allPois=[...poisFinal.map((p,i)=>({...p,id:'p'+(i+1),landmark:0})),...landmarks];
+const allPois=[...cleanPois.map((p,i)=>({...p,id:'p'+(i+1),landmark:0})),...landmarks];
 // collectibles (paper planes): 12 scenic spots, pushed out of buildings
 const collectibleSeeds=[
  ['main_square',-367,-28],['kostel',60,150],['propeller',propSpot[0],propSpot[1]],['los',106,-114],['memorial',-103,-731],
@@ -487,8 +495,10 @@ for(const [id,sx,sz] of collectibleSeeds){
 const rawT=load('trees.json');
 const trees=[]; const treeKey=new Set(); const TR=7;
 const treeGrid=new Map();
+const LANDMARK_CLEAR=[[-367,-28,22],[86,110,8],[769,539,8],[-103,-731,9],[59,460,12],[-496,-298,10],[106,-114,5],[-11,377,5],[267,342,6],[494,-938,8],[738,-160,5]];
 function canPlaceTree(x,z,clear=2.6,allowForest=true){
  if(!inExt(x,z))return false;
+ for(const zn of LANDMARK_CLEAR){ if(Math.hypot(x-zn[0],z-zn[1])<zn[2]) return false; }
  const k=Math.floor(x/TR)+','+Math.floor(z/TR);
  for(let ax=-1;ax<=1;ax++)for(let az=-1;az<=1;az++){const a=treeGrid.get((Math.floor(x/TR)+ax)+','+(Math.floor(z/TR)+az));if(a)for(const t of a){if(Math.hypot(t[0]-x,t[1]-z)<clear)return false;}}
  if(pointInBuilding(x,z,1.8)>=0)return false;
@@ -584,8 +594,8 @@ for(const l of land){
  quarters.push({n:l.n,x:Math.round(c[0]),z:Math.round(c[1]),kind:'quarter'});
 }
 quarters.push({n:'Новая Боровая',x:-300,z:-170,kind:'district'});
-quarters.push({n:'Частный сектор',x:690,z:-340,kind:'village'});
-quarters.push({n:'Старое Копище',x:560,z:30,kind:'village'});
+quarters.push({n:'Частный сектор',x:430,z:-945,kind:'village'});
+quarters.push({n:'Старое Копище',x:300,z:-850,kind:'village'});
 
 // ============================================================
 // 5b. HOMESTEAD YARDS (fences + vegetable gardens) for the private sector

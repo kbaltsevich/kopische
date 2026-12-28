@@ -2,7 +2,7 @@
 //  Gameplay: missions, POI interactions, HUD, maps, input, save/load, main loop
 // ============================================================================
 const SAVE_KEY = 'kopische-novaya-borovaya-save-v2';
-const SPAWN = { x:-384, z:-16 };
+const SPAWN = { x:-360, z:-7 };
 const NOLOCK = URLP.get('nolock')==='1' || DEMO.noLock;
 const state = { money:300, missionIdx:0, stepIdx:0, items:{}, collected:new Set(), finished:false, planeBonus:false, started:false };
 let currentPOI = null, currentCarIdx = -1, lastPromptKey = '';
@@ -19,7 +19,7 @@ const LM_FACTS = {
   kostel:['Католический храм','Монастырь капуцинов · Авиационная ул., 4'], orthodox:['Православный храм','ул. Лопацина (Лопатина), 17 · Кедровый квартал'],
   memorial:['1941–1943','Более 30 000 жертв расстрелов'], fountain:['Кедровый квартал','Центральная площадь'], vitruvian:['Стрит-арт','ул. Леонардо да Винчи, 1'],
   los:['Скульптура','Квартал Форрест'], sobaka:['Жанровая скульптура','ул. Артёма Микояна'], propeller:['Детская площадка','Авиа-квартал'], lake:['Лесное озеро','Восточная окраина Копище'],
-  private_sector:['Частный сектор','Улица Лопатина и окрестные улицы'], school1:['Школа','Авиационная ул., 2'], main_square:['Центральная площадь','Начало пешеходного бульвара'], mural_nebo:['Мурал','Небесная ул., 4']
+  private_sector:['Частный сектор','Улицы Лесная, Криничная, Южная'], lopatina:['Улица Лопатина','Старая улица Копища'], school1:['Школа','Авиационная ул., 2'], main_square:['Центральная площадь','Начало пешеходного бульвара'], mural_nebo:['Мурал','Небесная ул., 4']
 };
 const CAT_DESC = {
   cafe:'Кофейня или ресторан в Новой Боровой. Загляните на чашку кофе или перекус — почти все заведения находятся на первых этажах жилых домов.',
@@ -50,9 +50,9 @@ const MISSIONS = [
   { id:'memory', title:'Помнить', desc:'К северу от кварталов, на опушке леса, находится братская могила жертв расстрелов 1941–1943 годов. Доезжайте или дойдите до мемориала и почтите память погибших.', reward:180,
     steps:[{target:'memorial', action:'visit', label:'Посетите братскую могилу и мемориал', btn:'Почтить память'}],
     doneText:'На северной окраине Копища покоятся останки более 30 тысяч советских военнопленных, партизан, подпольщиков и мирных жителей.' },
-  { id:'lopatina', title:'Тихие улицы', desc:'Копище — это не только новостройки. Пройдитесь по улице Лопатина: церковь Благовещения, частный сектор, сады, огороды и старая деревенская жизнь.', reward:220,
-    steps:[{target:'orthodox', action:'visit', label:'Посетите церковь Благовещения на ул. Лопатина, 17', btn:'Осмотреть храм'}, {target:'private_sector', action:'visit', label:'Прогуляйтесь по частному сектору на Лопатина', btn:'Осмотреться'}],
-    doneText:'Старое Копище живёт рядом с высотками: за заборами на Лопатина — яблони, теплицы, собаки и размеренные разговоры соседей.' },
+  { id:'lopatina', title:'Тихие улицы', desc:'Копище — это не только новостройки. Начните с улицы Лопатина и церкви Благовещения, а затем отправляйтесь в старое Копище — северный частный сектор с деревянными домами, садами и огородами.', reward:220,
+    steps:[{target:'orthodox', action:'visit', label:'Посетите церковь Благовещения на ул. Лопатина, 17', btn:'Осмотреть храм'}, {target:'private_sector', action:'visit', label:'Доезжайте до старого частного сектора (ул. Лесная, Криничная, Южная)', btn:'Прогуляться по частному сектору'}],
+    doneText:'Старое Копище живёт рядом с высотками: за заборами — яблони, теплицы, собаки и размеренные разговоры соседей, а по Лопатина бегают дети в школу.' },
   { id:'kedr', title:'Кедровый квартал', desc:'Отправляйтесь на юг, к фонтану в Кедровом квартале, а затем найдите мурал «Витрувианский человек» на улице Леонардо да Винчи.', reward:260,
     steps:[{target:'fountain', action:'visit', label:'Посетите фонтан в Кедровом квартале', btn:'Посмотреть фонтан'}, {target:'vitruvian', action:'visit', label:'Найдите мурал «Витрувианский человек»', btn:'Рассмотреть мурал'}],
     doneText:'Фонтан, муралы и арт-объекты — часть концепции «города в лесу», где искусство живёт прямо во дворах.' },
@@ -109,7 +109,7 @@ function loadSave(){
 function resetGame(){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
   if(player.inCar) exitCar(); state.money=300; state.missionIdx=0; state.stepIdx=0; state.items={}; state.collected=new Set(); state.finished=false; state.planeBonus=false; state.started=false;
-  player.x=SPAWN.x; player.z=SPAWN.z; player.y=0; player.vy=0; player.vx=0; player.vz=0; player.rot=Math.PI; resolveCircle(player,0.36); cam.yaw=0.6; cam.pitch=0.23; cam.targetDist=5.7; cam.curDist=5.7;
+  player.x=SPAWN.x; player.z=SPAWN.z; player.y=0; player.vy=0; player.vx=0; player.vz=0; player.rot=Math.PI; resolveCircle(player,0.36); cam.yaw=0.24; cam.pitch=0.16; cam.targetDist=6.3; cam.curDist=6.6;
   for(const cm of collectibleMeshes){ cm.collected=false; cm.mesh.visible=true; }
   updateMissionUI(); updateHUDStats(); saveGame();
 }
@@ -118,7 +118,7 @@ function resetGame(){
 function animateWorldFX(dt,t){
   if(missionMarker){
     const show = (ui.phase==='playing'||ui.phase==='paused') && !!missionMarkerTarget; missionMarker.visible=show;
-    if(show && missionMarkerTarget){ missionMarker.position.set(missionMarkerTarget.x,0,missionMarkerTarget.z); const u=missionMarker.userData; u.diamond.position.y=3.55+Math.sin(t*2.4)*0.18; u.diamond.rotation.y=t*1.8; const p=1+Math.sin(t*3.2)*0.06; u.ring.scale.set(p,p,1); u.ring2.scale.set(2-p,2-p,1); u.beam.material.opacity=0.16+0.07*Math.sin(t*2.2); }
+    if(show && missionMarkerTarget){ missionMarker.position.set(missionMarkerTarget.x,0,missionMarkerTarget.z); const u=missionMarker.userData; u.diamond.position.y=3.55+Math.sin(t*2.4)*0.18; u.diamond.rotation.y=t*1.8; u.diamond.scale.setScalar(1.15); const p=1+Math.sin(t*3.2)*0.06; u.ring.scale.set(p,p,1); u.ring2.scale.set(2-p,2-p,1); u.beam.material.opacity=0.32+0.10*Math.sin(t*2.2); }
   }
   for(let i=0;i<collectibleMeshes.length;i++){ const c=collectibleMeshes[i]; if(c.collected) continue; c.mesh.rotation.y=t*1.5+i*0.6; c.mesh.position.y=c.baseY+Math.sin(t*2.1+i*1.3)*0.2; }
   if(landmarkState.propeller) landmarkState.propeller.rotation.z += dt*0.55;
@@ -139,12 +139,14 @@ function setPromptsDirty(){ lastPromptKey='__dirty__'; }
 function scanNearby(){
   if(ui.phase!=='playing' || isModalOpen()){ currentPOI=null; currentCarIdx=-1; hidePrompts(); return; }
   let pKey='', carIdx=-1, poi=null;
+  const target0=activeTargetPoi();
   if(!player.inCar){
-    let bd=4.5; for(const p of W.pois){ const d=Math.hypot(p.x-player.x,p.z-player.z); if(d<bd){ bd=d; poi=p; } }
+    let bestScore=1e9; for(const p of W.pois){ const rad=p.landmark?7.4:4.3; const d=Math.hypot(p.x-player.x,p.z-player.z); if(d>=rad) continue; let sc=d/rad; const isT=target0&&(p.id===target0.id||(p.mid&&p.mid===target0.mid)); if(isT) sc-=0.75; if(sc<bestScore){ bestScore=sc; poi=p; } }
     carIdx=nearestVehicle(player.x,player.z,3.7);
   }
   currentPOI=poi; currentCarIdx=carIdx;
   const target=activeTargetPoi();
+  if(!player.inCar && poi && poi.id==='main_square' && state.missionIdx===0 && state.stepIdx===0){ /* welcome */ }
   if(player.inCar){
     pKey='car:'+player.carIdx;
     if(lastPromptKey!==pKey){ $('prompts').innerHTML=`<div class="prompt"><kbd class="kbd-cyan">F</kbd> Выйти из машины <small>Space — ручник · H — сигнал</small></div>`; lastPromptKey=pKey; }
@@ -178,7 +180,7 @@ function onCarEntered(){
 // ---------- POI modal & mission actions ----------
 function poiModalHtml(p, extraHtml, actionsHtml, kindLabel){
   const meta=CAT_META[p.cat]||{label:'Место',icon:'•',cls:''}; const isLm=!!p.landmark;
-  const icon = isLm ? (p.sub==='church_catholic'||p.sub==='church_orthodox'?'⛪':p.sub==='fountain'?'⛲':p.sub==='memorial'?'★':p.sub==='sculpture'?'♞':p.sub==='lake'?'≈':p.sub==='square'?'✦':p.sub==='mural'?'◈':p.sub==='village'?'⌂':'★') : meta.icon;
+  const icon = isLm ? (p.sub==='church_catholic'||p.sub==='church_orthodox'?'⛪':p.sub==='fountain'?'⛲':p.sub==='memorial'?'★':p.sub==='sculpture'?'♞':p.sub==='lake'?'≈':p.sub==='square'?'✦':p.sub==='mural'?'◈':p.sub==='village'?'⌂':p.sub==='street'?'⇢':'★') : meta.icon;
   const tags=[]; if(p.kind && !isLm) tags.push(escapeHtml(prettyKind(p))); if(p.cuisine) tags.push('Кухня: '+escapeHtml(p.cuisine)); if(p.oh) tags.push('Часы: '+escapeHtml(p.oh)); if(isLm && LM_FACTS[p.id]) { tags.push(LM_FACTS[p.id][0]); }
   const desc = p.desc || (isLm ? 'Одно из примечательных мест Копище.' : (CAT_DESC[p.cat]||'Место в Копище.'));
   const facts = isLm && LM_FACTS[p.id] ? `<div class="info-grid"><div class="info-cell"><b>${escapeHtml(LM_FACTS[p.id][0])}</b><span>${escapeHtml(LM_FACTS[p.id][1])}</span></div><div class="info-cell"><b>Где это</b><span>${escapeHtml(p.addr||'Копище, Минский район')}</span></div></div>` : '';
@@ -379,7 +381,7 @@ function resizeBigMap(){
   const cv=$('bigmap'); if(!cv) return null; const wrap=$('map-wrap'); const r=wrap.getBoundingClientRect(); if(r.width<20||r.height<20) return null; const dpr=Math.min(2,window.devicePixelRatio||1); cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); const fit=Math.min(r.width/(EXT.maxX-EXT.minX), r.height/(EXT.maxZ-EXT.minZ)); mapView.min=fit*0.92; mapView.max=fit*16; return {w:r.width,h:r.height,dpr,fit};
 }
 function fitBigMap(initial=true){
-  const dims=resizeBigMap(); if(!dims) return; if(initial){ mapView.scale=dims.fit*1.14; mapView.cx=-180; mapView.cz=20; } else { mapView.scale=dims.fit*0.97; mapView.cx=(EXT.minX+EXT.maxX)/2; mapView.cz=(EXT.minZ+EXT.maxZ)/2; } drawBigMap();
+  const dims=resizeBigMap(); if(!dims) return; if(initial){ mapView.scale=Math.max(dims.fit*1.04, dims.w/(EXT.maxX-EXT.minX)); mapView.cx=-70; mapView.cz=10; clampMapCenter(); } else { const cover=Math.max(dims.fit*0.97, Math.min(dims.w/(EXT.maxX-EXT.minX), dims.h/(EXT.maxZ-EXT.minZ))); mapView.scale=cover; mapView.cx=(EXT.minX+EXT.maxX)/2; mapView.cz=(EXT.minZ+EXT.maxZ)/2; } drawBigMap();
 }
 function openMapModal(fromPause=false){
   const html=`<div class="modal-head"><div><span class="eyebrow">КАРТА КОПИЩЕ · МАСШТАБ 1:1</span><h2 class="modal-title">Новая Боровая, частный сектор и улица Лопатина</h2><div class="modal-sub">Колесо мыши — масштаб · перетаскивание — сдвиг · наведите на значок, чтобы увидеть название</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
@@ -440,7 +442,7 @@ function drawBigMap(){
   ctx.save(); const target=activeTargetPoi(); const lm=[], others=[];
   for(const p of W.pois){ if(p.landmark) lm.push(p); else others.push(p); }
   for(const p of others){ if(p.x<vx0-30||p.x>vx1+30||p.z<vz0-30||p.z>vz1+30) continue; const [x,y]=S(p.x,p.z); if(x<0||x>w||y<0||y>h) continue; if(s>0.2) drawPoiIcon(ctx,x,y,p); if(s>0.78 && (p.x===mapView.hoverPoi?.x)) {}
-    if(s>0.95 && p.prio>=8 && p.name.length<26 && !(target && (p.id===target.id||p.mid===target.mid))){ ctx.save(); ctx.font='700 10.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+10; if(x-tw/2>0&&x+tw/2<w&&ty+14<h){ ctx.fillStyle='rgba(8,13,21,.8)'; ctx.beginPath(); ctx.roundRect(x-tw/2-5,ty-1,tw+10,15,5); ctx.fill(); ctx.fillStyle='#eaf1f7'; ctx.fillText(p.name,x,ty+1); } ctx.restore(); }
+    if(s>1.15 && p.prio>=7 && p.name.length<26 && !(target && (p.id===target.id||p.mid===target.mid))){ ctx.save(); ctx.font='700 10.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+10; if(x-tw/2>0&&x+tw/2<w&&ty+14<h){ ctx.fillStyle='rgba(8,13,21,.8)'; ctx.beginPath(); ctx.roundRect(x-tw/2-5,ty-1,tw+10,15,5); ctx.fill(); ctx.fillStyle='#eaf1f7'; ctx.fillText(p.name,x,ty+1); } ctx.restore(); }
   }
   for(const p of lm){ const [x,y]=S(p.x,p.z); if(x<-30||x>w+30||y<-30||y>h+30) continue; drawPoiIcon(ctx,x,y,p); if(s>0.21){ ctx.save(); ctx.font='800 11.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+14; const lx=clamp(x,tw/2+8,w-tw/2-8); ctx.fillStyle='rgba(8,13,21,.82)'; ctx.beginPath(); ctx.roundRect(lx-tw/2-6,ty-2,tw+12,18,6); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText(p.name,lx,ty+1); ctx.restore(); } }
   ctx.restore();
@@ -590,7 +592,7 @@ function beginPlaying(){
   if(!state.started){ state.started=true; state.missionIdx=clamp(state.missionIdx,0,MISSIONS.length-1); state.stepIdx=0; if(state.finished){ state.missionIdx=MISSIONS.length; } }
   updateHUDStats(); updateMissionUI(); updateEnvironment(true); setPromptsDirty();
   const m=currentMission(); if(m && !state.finished) showToast(`Миссия ${state.missionIdx+1}: <b>${escapeHtml(m.title)}</b>`, 'gold', 3400);
-  cam.yaw=0.65; cam.pitch=0.23; cam.targetDist=5.7; cam.curDist=6.4; cam.look.set(player.x,1.5,player.z); input.lastMouseMove=nowSec()-5;
+  cam.yaw=0.24; cam.pitch=0.16; cam.targetDist=6.3; cam.curDist=6.6; cam.look.set(player.x,1.55,player.z); input.lastMouseMove=nowSec()-5;
   input.keys=Object.create(null); saveGame(); updateLockHint(); tryRequestLock();
   if(ui.touch) showToast('Джойстик слева — движение, свайп по экрану — камера','',3200);
 }
@@ -613,11 +615,11 @@ function updateHUDLive(t){
 // ---------- debug / test API ----------
 function exposeDebugApi(){
   window.__K = {
-    W, state, player, cam, fleet, MISSIONS, colliders, ENV,
+    W, state, player, cam, fleet, MISSIONS, colliders, ENV, camera, renderer, scene,
     get phase(){ return ui.phase; }, get currentPOI(){ return currentPOI; }, get target(){ return activeTargetPoi(); }, get step(){ return currentStep(); }, get season(){ return seasonState; },
     now:()=>getMinskNow(), solar:()=>solarPosition(getMinskNow()),
     teleport(x,z,yaw=null){ player.x=x; player.z=z; player.y=0; player.vx=0; player.vz=0; resolveCircle(player,0.36); if(yaw!=null){ cam.yaw=yaw; } cam.look.set(player.x,1.55,player.z); },
-    focusPoi(id){ const p=poiById(id); if(!p) return null; const ang=(hashStr(id)%360)*DEG; let x=p.x+Math.sin(ang)*2.2, z=p.z+Math.cos(ang)*2.2; const t={x,z}; resolveCircle(t,0.4); player.x=t.x; player.z=t.z; player.y=0; player.vx=0; player.vz=0; cam.yaw=ang; cam.look.set(p.x,1.5,p.z); return {x:player.x,z:player.z,poi:p}; },
+    focusPoi(id){ const p=poiById(id); if(!p) return null; const base=(hashStr(id)%360)*DEG; let best=null; for(let k=0;k<16;k++){ const ang=base+k*0.39; for(const rr of [1.8,2.8,4.2,6.0,8.5]){ const t={x:p.x+Math.sin(ang)*rr,z:p.z+Math.cos(ang)*rr}; resolveCircle(t,0.4); const d=Math.hypot(t.x-p.x,t.z-p.z); if(d<(p.landmark?6.2:3.4) && isFreeSpot(t.x,t.z,0.25)){ best={x:t.x,z:t.z,ang,d}; break; } } if(best) break; } if(!best){ const t={x:p.x+0.9,z:p.z+0.9}; resolveCircle(t,0.4); best={x:t.x,z:t.z,ang:base,d:Math.hypot(t.x-p.x,t.z-p.z)}; } player.x=best.x; player.z=best.z; player.y=0; player.vx=0; player.vz=0; cam.yaw=best.ang; cam.pitch=0.18; cam.look.set(player.x,1.55,player.z); return {x:player.x,z:player.z,poi:p,dist:best.d}; },
     interact(){ if(currentPOI) interactWithPOI(currentPOI); },
     clickMain(){ const b=$('poi-main'); if(b) b.click(); return !!b; },
     closeModal(){ closeModal(); }, openMap(){ openMapModal(false); }, begin:beginPlaying, pause:openPause, resume:resumeGame, reset:resetGame, save:saveGame,
@@ -650,7 +652,7 @@ async function initGame(){
     const now0=getMinskNow(); applySeason(now0.season,true); updateEnvironment(true);
     buildStaticWorld();
     setLoading(78,'Физика, коллизии и уличная мебель'); await tick(12);
-    initColliders(); initPlayer(); initParticles(); loadSave();
+    initColliders(); player.x=SPAWN.x; player.z=SPAWN.z; initPlayer(); initParticles(); loadSave();
     { const tmp={x:player.x,z:player.z}; resolveCircle(tmp,0.4); player.x=tmp.x; player.z=tmp.z; if(!isFreeSpot(player.x,player.z,0.3)){ player.x=SPAWN.x; player.z=SPAWN.z; } }
     applySeason(seasonState,true);
     setLoading(84,'Автомобили, парковки и дорожное движение'); await tick(12);

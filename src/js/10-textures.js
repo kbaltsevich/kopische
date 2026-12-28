@@ -603,9 +603,10 @@ function initTextures(){
   MATS.carTail = std('carTail',{color:'#8b1e1e',emissive:'#ff2b22',emissiveIntensity:0,roughness:.35});
   MATS.carTrim = std('carTrim',{color:'#1b1f24',roughness:.5,metalness:.4});
   // markers & collectibles
-  MATS.markerGold = basic('markerGold',{color:'#ffd15c',transparent:true,opacity:.95});
-  MATS.markerBeam = basic('markerBeam',{color:'#ffcf66',transparent:true,opacity:.22,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending});
-  MATS.markerRing = basic('markerRing',{color:'#ffce5c',transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false});
+  MATS.markerGold = basic('markerGold',{color:'#ffd15c',transparent:true,opacity:.98,toneMapped:false});
+  const beamTex=makeTex(64,256,(x,W,H)=>{ const img=x.createImageData(W,H); for(let py=0;py<H;py++) for(let px=0;px<W;px++){ const nx=(px+0.5)/W, ny=1-(py+0.5)/H; const a=Math.pow(Math.sin(nx*Math.PI),2.2)*(0.12+0.88*Math.pow(ny,1.2)); const idx=(py*W+px)*4; img.data[idx]=255; img.data[idx+1]=255; img.data[idx+2]=255; img.data[idx+3]=Math.round(a*255); } x.putImageData(img,0,0); });
+  MATS.markerBeam = basic('markerBeam',{map:beamTex,color:'#ffab3d',transparent:true,opacity:.36,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false});
+  MATS.markerRing = basic('markerRing',{color:'#ffce5c',transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
   MATS.paperPlane = std('paperPlane',{color:'#ffe08a',emissive:'#ffc247',emissiveIntensity:.6,roughness:.5,side:THREE.DoubleSide});
   MATS.churchWhite = std('churchWhite',{color:'#f0ebe1',roughness:.9});
   MATS.churchBrick = std('churchBrick',{color:'#a44b36',roughness:.92});

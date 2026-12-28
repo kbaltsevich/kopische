@@ -4,7 +4,7 @@
 const colliders = []; const colliderGrid = new Map(); const COL_CELL = 24;
 let playerRoot, playerParts, playerMats, playerHat, playerScarf;
 const player = { x:-380, z:-18, y:0, vy:0, rot:Math.PI, vx:0, vz:0, grounded:true, inCar:false, carIdx:-1, phase:0, speed:0, moving:false, lastBoundaryToast:0 };
-const cam = { yaw:0.6, pitch:0.23, dist:5.7, targetDist:5.7, curDist:5.7, look:new THREE.Vector3(), fov:58, menuT:0, shake:0 };
+const cam = { yaw:0.24, pitch:0.16, dist:6.3, targetDist:6.3, curDist:6.3, look:new THREE.Vector3(), fov:58, menuT:0, shake:0 };
 
 // ---------- colliders & collision resolution ----------
 function initColliders(){
@@ -49,7 +49,7 @@ function isFreeSpot(x,z,r=1.2){
   return ok;
 }
 function cameraBlocked(x,y,z){
-  for(const ci of nearbyColliders(x,z,0.3)){ const c=colliders[ci]; if(y>c.h+0.3) continue; if(x<c.bb[0]||x>c.bb[2]||z<c.bb[1]||z>c.bb[3]) continue; if(pointInPolyFast(x,z,c.p)) return true; }
+  for(const ci of nearbyColliders(x,z,0.3)){ const c=colliders[ci]; if(c.h<4.2) continue; if(y>c.h+0.3) continue; if(x<c.bb[0]||x>c.bb[2]||z<c.bb[1]||z>c.bb[3]) continue; if(pointInPolyFast(x,z,c.p)) return true; }
   return false;
 }
 

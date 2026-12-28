@@ -29,7 +29,7 @@ function computeEnv(solar, season){
     env.hor.lerp(new THREE.Color(el>-8?'#d7e0e8':'#15233d'), 0.56*daylight + 0.18*(1-daylight));
     env.fog.lerp(new THREE.Color(el>-8?'#ccd8e4':'#0f1b30'), 0.62*daylight + 0.2*(1-daylight));
     env.hemiS.lerp(new THREE.Color('#c9d7e8'), 0.55*daylight); env.hemiG.lerp(new THREE.Color('#8f9296'), 0.55*daylight);
-    env.sun.lerp(new THREE.Color('#fff0de'), 0.4*daylight); env.sunI*=0.76; env.hemiI=lerp(env.hemiI,env.hemiI*0.96+0.05,daylight);
+    env.sun.lerp(new THREE.Color('#fff0de'), 0.4*daylight); env.sunI*=0.84; env.hemiI=lerp(env.hemiI,env.hemiI*0.96+0.05,daylight);
     env.cloud.lerp(new THREE.Color(el>-8?'#e8edf2':'#283349'), 0.7*daylight+0.25*(1-daylight)); env.fogFar*=0.78; env.exp*=1.02;
   } else if(season==='summer'){
     env.top.lerp(new THREE.Color('#1558c2'), 0.28*daylight); env.hor.lerp(new THREE.Color('#93c6f5'), 0.2*daylight);
@@ -48,8 +48,8 @@ function applyEnv(){
   const E=ENV.env; if(!E||!skyMat) return; const solar=ENV.solar; const u=skyMat.uniforms;
   u.topColor.value.copy(E.top); u.horizonColor.value.copy(E.hor); u.groundColor.value.copy(E.gnd); u.sunColor.value.copy(E.sun);
   u.sunDir.value.copy(solar.dir); u.moonDir.value.copy(solar.moonDir); u.glow.value=E.glow; u.starAlpha.value=E.star; u.moonAlpha.value=E.moon; u.time.value=nowSec();
-  hemiLight.color.copy(E.hemiS); hemiLight.groundColor.copy(E.hemiG); hemiLight.intensity=E.hemiI;
-  ambientLight.intensity=0.12+0.06*E.dayF;
+  hemiLight.color.copy(E.hemiS); hemiLight.groundColor.copy(E.hemiG); hemiLight.intensity=E.hemiI*1.22+0.1;
+  ambientLight.intensity=0.22+0.12*E.dayF;
   const useMoon=solar.elDeg<-3.0; const dir=useMoon?solar.moonDir:solar.dir;
   sunLight.color.copy(useMoon?new THREE.Color('#9db9e8'):E.sun); sunLight.intensity=useMoon?lerp(0.0,0.26,smoothstep(-3,-10,solar.elDeg)):E.sunI;
   const fx = ui.phase==='playing' ? (player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].x:player.x) : camera.position.x;
@@ -83,6 +83,7 @@ function applySeason(season, first=false){
   setPlayerOutfit(season);
   setNPCSeason(season);
   if(landmarkState.fountainJets) landmarkState.fountainJets.visible = season!=='winter';
+  if(landmarkState.flowers) landmarkState.flowers.visible = season!=='winter';
   const E=ENV.env, meta=SEASONS[season];
   document.body.dataset.season=season;
   for(const id of ['env-season-ico','start-season-ico']){ const el=$(id); if(el) el.textContent=meta.icon; }

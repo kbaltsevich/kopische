@@ -498,6 +498,42 @@ function buildSobaka(l){
   const tail=L_mesh(new THREE.CylinderGeometry(0.05,0.07,0.55,6),beige,0.92,0.92,0.32,0,0,0.9); G.add(tail);
   addColliderRectLocal(l.x,l.z,0.4,0.2,0,3.0,2.9);
 }
+function buildMainSquare(l){
+  const G=new THREE.Group(); G.position.set(l.x,0,l.z); scene.add(G);
+  // paved plaza + decorative inner circle + compass ring
+  const pad=new THREE.Mesh(new THREE.CylinderGeometry(20,20,0.07,56),MATS.plazaMat); pad.position.y=0.035; pad.receiveShadow=true; G.add(pad);
+  const inner=new THREE.Mesh(new THREE.CylinderGeometry(8.2,8.2,0.085,44),MATS.pavingDarkMat); inner.position.y=0.041; inner.receiveShadow=true; G.add(inner);
+  const inlay=new THREE.Mesh(new THREE.TorusGeometry(3.35,0.09,6,44),MATS.stoneDark); inlay.rotation.x=Math.PI/2; inlay.position.y=0.087; G.add(inlay);
+  const inlay2=new THREE.Mesh(new THREE.TorusGeometry(7.6,0.07,6,52),MATS.stoneGrey); inlay2.rotation.x=Math.PI/2; inlay2.position.y=0.087; G.add(inlay2);
+  for(let k=0;k<8;k++){ const a=k*Math.PI/4; const ray=new THREE.Mesh(new THREE.BoxGeometry(3.9,0.025,0.15),MATS.stoneDark); ray.position.set(Math.cos(a)*5.45,0.086,Math.sin(a)*5.45); ray.rotation.y=-a; G.add(ray); }
+  // flower beds
+  const flowerMats=[new THREE.MeshStandardMaterial({color:'#e2574c',roughness:.8}),new THREE.MeshStandardMaterial({color:'#f6c34a',roughness:.8}),new THREE.MeshStandardMaterial({color:'#f29bb5',roughness:.8}),new THREE.MeshStandardMaterial({color:'#f4f0e4',roughness:.8}),new THREE.MeshStandardMaterial({color:'#8f64bd',roughness:.8})];
+  const flowerGroup=new THREE.Group(); G.add(flowerGroup); const rnd=mulberry32(9911);
+  for(const [u,v] of [[10.2,10.2],[-10.2,10.2],[10.2,-10.2],[-10.2,-10.2]]){
+    const rot=(u*v>0)?0.78:-0.78; const q=localY(0,0,rot,u,v);
+    G.add(L_box(4.7,0.36,2.25,MATS.fountainStone,q[0],0.2,q[1],rot)); G.add(L_box(4.25,0.1,1.8,MATS.soil,q[0],0.41,q[1],rot));
+    addColliderRectLocal(l.x,l.z,rot,u,v,4.8,2.35,2.2);
+    for(let i=0;i<13;i++){ const fu=(rnd()-.5)*3.7, fv=(rnd()-.5)*1.35; const w=localY(q[0],q[1],rot,fu,fv); const fl=new THREE.Mesh(new THREE.SphereGeometry(0.14+rnd()*0.07,6,5),flowerMats[Math.floor(rnd()*flowerMats.length)]); fl.position.set(w[0],0.58+rnd()*0.14,w[1]); fl.castShadow=false; flowerGroup.add(fl); const leaf=new THREE.Mesh(new THREE.ConeGeometry(0.11,0.28,5),MATS.schoolGreen); leaf.position.set(w[0],0.5,w[1]); flowerGroup.add(leaf); }
+  }
+  landmarkState.flowers=flowerGroup;
+  // modern benches facing the centre
+  for(let k=0;k<8;k++){ const a=k*Math.PI/4+Math.PI/8; const R=15.2; const u=Math.cos(a)*R, v=Math.sin(a)*R; const rot=-a-Math.PI/2;
+    const B=new THREE.Group(); B.position.set(u,0,v); B.rotation.y=rot; G.add(B);
+    const seat=L_box(2.25,0.1,0.58,MATS.wood,0,0.56,0); const back=L_box(2.25,0.5,0.09,MATS.wood,0,0.88,-0.29); back.rotation.x=-0.14; B.add(seat,back);
+    for(const sx of [-0.82,0.82]){ B.add(L_box(0.11,0.52,0.5,MATS.stoneDark,sx,0.27,0)); B.add(L_box(0.09,0.55,0.09,MATS.metalDark,sx,0.82,-0.3)); }
+    addColliderRectLocal(l.x,l.z,rot,u,v,2.3,0.72,1.5);
+  }
+  // welcome stele (left of the main view)
+  const sx=10.6, sz=11.8; // welcome stele on the right-hand side of the opening view
+  G.add(L_box(0.24,3.6,0.24,MATS.metalDark,sx-2.5,1.8,sz-0.2)); G.add(L_box(0.24,3.6,0.24,MATS.metalDark,sx+2.5,1.8,sz-0.2));
+  G.add(L_box(6.6,1.85,0.22,MATS.archDark,sx,2.5,sz-0.05));
+  const signTex=makeTex(1024,288,(x,W,H)=>{ const g=x.createLinearGradient(0,0,W,H); g.addColorStop(0,'#0b1420'); g.addColorStop(.5,'#12253a'); g.addColorStop(1,'#0a111b'); x.fillStyle=g; x.fillRect(0,0,W,H); x.strokeStyle='#f6b642'; x.lineWidth=7; x.strokeRect(12,12,W-24,H-24); x.fillStyle='#f6b642'; x.font='900 116px Unbounded, Arial'; x.textAlign='left'; x.textBaseline='middle'; x.fillText('КОПИЩЕ',44,132); x.fillStyle='#eef3f8'; x.font='700 33px Manrope, Arial'; x.fillText('НОВАЯ БОРОВАЯ  ·  ОСНОВАНО В 1797 ГОДУ',48,225); x.fillStyle='#63d6cf'; x.beginPath(); x.arc(930,128,46,0,TAU); x.fill(); x.fillStyle='#0b1420'; x.font='900 56px Unbounded, Arial'; x.textAlign='center'; x.fillText('К',930,132); });
+  const signMat=new THREE.MeshBasicMaterial({map:signTex,toneMapped:false}); const sign=new THREE.Mesh(new THREE.PlaneGeometry(6.4,1.8),signMat); sign.position.set(sx,2.5,sz+0.075); G.add(sign);
+  const signLamp=MATS.lampHead.clone(); G.add(L_box(6.2,0.06,0.3,signLamp,sx,3.58,sz+0.2));
+  addColliderRectLocal(l.x,l.z,0,sx,sz,6.8,0.55,3.6);
+  // tall modern lamp bollards
+  for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.PI/4; const u=Math.cos(a)*13.1, v=Math.sin(a)*13.1; G.add(L_box(0.13,3.5,0.13,MATS.lampPole,u,1.75,v)); G.add(L_box(0.34,0.42,0.34,MATS.lampHead,u,3.52,v)); }
+}
 function buildPropeller(l){
   const G=new THREE.Group(); G.position.set(l.x,0,l.z); scene.add(G);
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(5.8,5.8,0.1,24),MATS.playMulti); pad.position.y=0.042; pad.receiveShadow=true; G.add(pad);
@@ -547,6 +583,7 @@ function buildLandmarksAndExtras(){
   for(const l of W.pois){
     if(!l.landmark) continue;
     switch(l.sub){
+      case 'square': buildMainSquare(l); break;
       case 'church_catholic': buildKostel(l); break;
       case 'church_orthodox': buildOrthodox(l); break;
       case 'memorial': buildMemorial(l); break;
@@ -564,7 +601,7 @@ function buildMarkersAndCollectibles(){
   missionMarker=new THREE.Group(); scene.add(missionMarker);
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.0,2.45,40),MATS.markerGold); ring.rotation.x=-Math.PI/2; ring.position.y=0.12; missionMarker.add(ring);
   const ring2=new THREE.Mesh(new THREE.RingGeometry(2.8,2.92,40),MATS.markerRing); ring2.rotation.x=-Math.PI/2; ring2.position.y=0.11; missionMarker.add(ring2);
-  const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.75,18,24,1,true),MATS.markerBeam); beam.position.y=9; beam.renderOrder=4; missionMarker.add(beam);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.55,1.7,15,28,1,true),MATS.markerBeam); beam.position.y=7.5; beam.renderOrder=4; missionMarker.add(beam);
   const diamond=new THREE.Mesh(new THREE.OctahedronGeometry(0.62,0),MATS.markerGold); diamond.position.y=3.6; missionMarker.add(diamond);
   missionMarker.userData={ring,ring2,beam,diamond};
   // paper plane geometry
