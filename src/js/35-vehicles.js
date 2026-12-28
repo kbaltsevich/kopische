@@ -46,7 +46,7 @@ function setCockpitHidden(i, hide){
 function updateCarInstance(i){
   const c=fleet[i], m=fleetMeshes; if(!m) return;
   if(i===cockpitHiddenIdx){ m.body.setMatrixAt(i,_carZeroM); m.glass.setMatrixAt(i,_carZeroM); for(let w=0;w<4;w++) m.wheels.setMatrixAt(i*4+w,_carZeroM); for(let k=0;k<2;k++){ m.heads.setMatrixAt(i*2+k,_carZeroM); m.tails.setMatrixAt(i*2+k,_carZeroM); } m.body.instanceMatrix.needsUpdate=true; m.glass.instanceMatrix.needsUpdate=true; m.wheels.instanceMatrix.needsUpdate=true; m.heads.instanceMatrix.needsUpdate=true; m.tails.instanceMatrix.needsUpdate=true; return; }
-  _carBaseM.makeRotationY(c.angle); _carBaseM.setPosition(c.x, 0, c.z);
+  _carBaseM.makeRotationY(c.angle); _carBaseM.setPosition(c.x, terrainElev(c.x,c.z)+(c.y||0), c.z);
   m.body.setMatrixAt(i,_carBaseM); m.glass.setMatrixAt(i,_carBaseM);
   for(let w=0;w<4;w++){ _carTmpM.multiplyMatrices(_carBaseM, carLocals.wheels[w]); m.wheels.setMatrixAt(i*4+w,_carTmpM); }
   for(let k=0;k<2;k++){ _carTmpM.multiplyMatrices(_carBaseM, carLocals.heads[k]); m.heads.setMatrixAt(i*2+k,_carTmpM); _carTmpM.multiplyMatrices(_carBaseM, carLocals.tails[k]); m.tails.setMatrixAt(i*2+k,_carTmpM); }
@@ -250,7 +250,7 @@ function buildNPCs(){
     const dir=(!e.r.ow && rnd()<.5)?-1:1; const laneOff=(rnd()<.5?1:-1)*(Math.min(0.62,e.r.w*0.24)); const s=4+rnd()*Math.max(1,e.len-8); const sm=sampleEdge(e,dir,s,laneOff);
     if(!isFreeSpot(sm.x,sm.z,0.5)||collidesAt(sm.x,sm.z,0.35)) continue;
     const outfit=NPC_OUTFITS[Math.floor(rnd()*NPC_OUTFITS.length)]; const h=createHumanoid({coat:outfit[0],pants:outfit[1],hair:outfit[2],skin:outfit[3],hatCol:outfit[0],scarfCol:'#f0e4d2'}); const sc=0.93+rnd()*0.14; h.group.scale.setScalar(sc); scene.add(h.group);
-    const npc={x:sm.x,z:sm.z,angle:Math.atan2(sm.hx,sm.hz),phase:rnd()*6,speed:1.05+rnd()*0.5,route:{e:pick.i,dir,s,laneOff,base:1.05+rnd()*0.5},group:h.group,parts:h.parts,mats:h.mats,hat:h.parts.hat,scarf:h.parts.scarf,sc,fleeX:0,fleeZ:0,fleeT:0,targetX:sm.x,targetZ:sm.z}; h.parts.hat.visible=npcSeason==='winter'; h.parts.scarf.visible=npcSeason==='winter'||npcSeason==='autumn'; h.group.position.set(sm.x,0,sm.z); h.group.rotation.y=npc.angle; npcs.push(npc); made++;
+    const npc={x:sm.x,z:sm.z,angle:Math.atan2(sm.hx,sm.hz),phase:rnd()*6,speed:1.05+rnd()*0.5,route:{e:pick.i,dir,s,laneOff,base:1.05+rnd()*0.5},group:h.group,parts:h.parts,mats:h.mats,hat:h.parts.hat,scarf:h.parts.scarf,sc,fleeX:0,fleeZ:0,fleeT:0,targetX:sm.x,targetZ:sm.z}; h.parts.hat.visible=npcSeason==='winter'; h.parts.scarf.visible=npcSeason==='winter'||npcSeason==='autumn'; h.group.position.set(sm.x,terrainElev(sm.x,sm.z),sm.z); h.group.rotation.y=npc.angle; npcs.push(npc); made++;
   }
 }
 function setNPCSeason(season){ npcSeason=season; for(const n of npcs){ n.hat.visible=season==='winter'; n.scarf.visible=season==='winter'||season==='autumn'; } }
@@ -260,7 +260,7 @@ function updateNPCs(dt){
     const rt=n.route; let e=G.edges[rt.e]; if(!e){ continue; }
     // flee from fast player car
     if(pc && n.fleeT<=0){ const dx=n.x-pc.x, dz=n.z-pc.z; const d=Math.hypot(dx,dz); if(d<6.5 && Math.abs(pc.speed)>3){ n.fleeT=0.85; const l=d||1; n.fleeX=dx/l*3.4; n.fleeZ=dz/l*3.4; } }
-    if(n.fleeT>0){ n.fleeT-=dt; const nx=n.x+n.fleeX*dt, nz=n.z+n.fleeZ*dt; const t={x:nx,z:nz}; resolveCircle(t,0.34); n.x=t.x; n.z=t.z; n.fleeX*=Math.exp(-dt*3); n.fleeZ*=Math.exp(-dt*3); if(n.fleeT<=0){ n.route.s=0; const sm=sampleEdge(e,rt.dir,0,rt.laneOff); n.x=sm.x; n.z=sm.z; } n.group.position.set(n.x,0,n.z); n.phase+=dt*8; animateNPC(n,dt); continue; }
+    if(n.fleeT>0){ n.fleeT-=dt; const nx=n.x+n.fleeX*dt, nz=n.z+n.fleeZ*dt; const t={x:nx,z:nz}; resolveCircle(t,0.34); n.x=t.x; n.z=t.z; n.fleeX*=Math.exp(-dt*3); n.fleeZ*=Math.exp(-dt*3); if(n.fleeT<=0){ n.route.s=0; const sm=sampleEdge(e,rt.dir,0,rt.laneOff); n.x=sm.x; n.z=sm.z; } n.group.position.set(n.x,terrainElev(n.x,n.z),n.z); n.phase+=dt*8; animateNPC(n,dt); continue; }
     rt.s += n.speed*dt; let guard=0;
     while(rt.s>=e.len && guard++<3){
       const curHeading=sampleEdge(e,rt.dir,Math.max(0,e.len-0.1),0); const nxt=pickNextEdge(G,e,rt.dir,curHeading); rt.e=nxt.e; rt.dir=nxt.dir; rt.s=Math.min(rt.s-e.len, G.edges[rt.e].len*0.4); const ne=G.edges[rt.e]; rt.laneOff=(Math.random()<.5?1:-1)*Math.min(0.62,ne.r.w*0.24); rt.base=n.speed;
@@ -270,7 +270,7 @@ function updateNPCs(dt){
     const k=1-Math.exp(-dt*4.5); n.x=lerp(n.x,sm.x,k); n.z=lerp(n.z,sm.z,k); n.targetX=sm.x; n.targetZ=sm.z; n._hx=sm.hx; n._hz=sm.hz;
     const wantA=Math.atan2(sm.hx,sm.hz); n.angle=lerpAngle(n.angle,wantA,1-Math.exp(-dt*5));
     n.phase+=n.speed*dt*3.1;
-    n.group.position.set(n.x,0,n.z); n.group.rotation.y=n.angle;
+    n.group.position.set(n.x,terrainElev(n.x,n.z),n.z); n.group.rotation.y=n.angle;
     animateNPC(n,dt);
   }
 }

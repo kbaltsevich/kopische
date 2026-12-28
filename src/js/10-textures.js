@@ -35,11 +35,12 @@ const STYLE_SPECS = {
   hospital_white:{type:'hospital',wall:'#eef1f3',accent:'#4c9ad4'},
   clinic_white:{type:'hospital',wall:'#f0f1ef',accent:'#5cb7a8'}, clinic_teal:{type:'hospital',wall:'#dbe9e7',accent:'#2f8f99'},
   retail_glass:{type:'storefront',wall:'#2e3742',accent:'#f0a63a'}, retail_grey:{type:'storefront',wall:'#858b92',accent:'#e65d3c'},
+  retail_sosedi:{type:'storefront',wall:'#dfe5e6',accent:'#7fb541'},
   retail_warm:{type:'storefront',wall:'#c9b394',accent:'#3c8c7a'}, retail_blue:{type:'storefront',wall:'#314a63',accent:'#66c5d0'},
   office_glass:{type:'office',wall:'#3e5a70',accent:'#78b8d4'}, office_white:{type:'office',wall:'#e6e9ea',accent:'#9aa7b2'},
   office_dark:{type:'office',wall:'#343a41',accent:'#5b9eb0'}, office_beige:{type:'office',wall:'#c8bca7',accent:'#8c7257'},
   ind_grey:{type:'industrial',wall:'#8f969b'}, ind_blue:{type:'industrial',wall:'#6b8299'}, ind_beige:{type:'industrial',wall:'#bfb39c'}, ind_brick:{type:'industrial',wall:'#96604d'},
-  sport_blue:{type:'sports',wall:'#3d78b8',accent:'#e8eef3'}, sport_white:{type:'sports',wall:'#e8ebed',accent:'#f0a13b'},
+  sport_blue:{type:'sports',wall:'#1c84d6',accent:'#e77b2b'}, sport_white:{type:'sports',wall:'#e8ebed',accent:'#f0a13b'},
   low_office:{type:'lowrise',wall:'#d9dde0',accent:'#4b95b5'}, low_brick:{type:'lowrise',wall:'#9a6650',accent:'#e9dcc9'},
   low_white:{type:'lowrise',wall:'#edeae2',accent:'#d1833e'}, low_dark:{type:'lowrise',wall:'#414951',accent:'#d7b25a'},
   low_green:{type:'lowrise',wall:'#9aab97',accent:'#f0e8d7'}

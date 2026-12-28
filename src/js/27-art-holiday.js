@@ -47,7 +47,7 @@ function makePlaneModel(scale=1){
 // ---------- airfield ----------
 function buildAirfield(l){
   airfieldInfo.x=l.x; airfieldInfo.z=l.z;
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); G.rotation.y=airfieldInfo.angle; scene.add(G);
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); G.rotation.y=airfieldInfo.angle; scene.add(G);
   const strip=new THREE.Mesh(new THREE.BoxGeometry(airfieldInfo.len,0.08,airfieldInfo.w),MATS.lawnMat); strip.position.y=0.06; strip.receiveShadow=true; G.add(strip);
   // threshold & centre markings
   const mark=new THREE.MeshStandardMaterial({color:'#efeee6',roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
@@ -91,7 +91,28 @@ function makeArtPanelTex(sub){
     return makeTex(512,420,(x,W,H)=>{ x.fillStyle='#3a4047'; x.fillRect(0,0,W,H); const r=mulberry32(17); for(let i=0;i<900;i++){ x.fillStyle=`rgba(255,255,255,${0.02+r()*0.04})`; x.fillRect(r()*W,r()*H,3,2); } x.strokeStyle='#f6c62c'; x.lineWidth=42; x.lineJoin='round'; x.beginPath(); x.moveTo(20,90); x.bezierCurveTo(130,20,190,230,290,170); x.bezierCurveTo(380,120,390,330,492,290); x.stroke(); x.lineWidth=22; x.beginPath(); x.moveTo(40,360); x.bezierCurveTo(150,300,210,400,330,350); x.stroke(); x.fillStyle='#f6c62c'; x.font='900 54px Unbounded, Arial'; x.textAlign='left'; x.fillText('ЖЁЛТАЯ',36,62); x.fillText('ЛИНИЯ',300,408); x.fillStyle='#f2efe6'; x.font='700 20px Manrope, Arial'; x.fillText('НОВАЯ БОРОВАЯ',38,405); });
   }
   if(sub==='mural_thermo'){
-    return makeTex(320,640,(x,W,H)=>{ x.fillStyle='#e9e4d8'; x.fillRect(0,0,W,H); const r=mulberry32(5); for(let i=0;i<600;i++){ x.fillStyle=`rgba(120,110,95,${0.03+r()*0.05})`; x.fillRect(r()*W,r()*H,3,2); } x.fillStyle='#263341'; x.fillRect(0,0,44,H); x.fillStyle='#f5b642'; x.fillRect(200,56,42,470); x.beginPath(); x.arc(221,540,48,0,TAU); x.fill(); x.fillStyle='#e2573a'; x.fillRect(210,190,22,330); x.beginPath(); x.arc(221,540,28,0,TAU); x.fill(); x.strokeStyle='#263341'; x.lineWidth=5; for(let k=0;k<12;k++){ x.beginPath(); x.moveTo(252,90+k*36); x.lineTo(k%3===0?286:272,90+k*36); x.stroke(); } x.fillStyle='#263341'; x.font='900 28px Unbounded, Arial'; x.save(); x.translate(92,70); x.rotate(Math.PI/2); x.fillText('КОПИЩЕ',0,0); x.restore(); x.fillStyle='#5c8fb5'; x.beginPath(); x.arc(110,410,36,0,TAU); x.fill(); x.strokeStyle='#5c8fb5'; x.lineWidth=6; for(let k=0;k<6;k++){ const a=k*Math.PI/3; x.beginPath(); x.moveTo(110+Math.cos(a)*42,410+Math.sin(a)*42); x.lineTo(110+Math.cos(a)*60,410+Math.sin(a)*60); x.stroke(); } x.fillStyle='#fff'; x.font='800 30px Manrope, Arial'; x.fillText('−18°',80,490); x.fillStyle='#263341'; x.font='700 22px Manrope, Arial'; x.fillText('Небесная, 1/2',62,600); });
+    // «Дом с градусником» (Небесная, 1/2) on Commons photos 16-17: a huge lime-green diagonal-striped panel
+    // with a vertical temperature scale (+40 … −35) and a red thermometer line on the end wall of the tower.
+    return makeTex(420,1040,(x,W,H)=>{
+      x.fillStyle='#9fc94a'; x.fillRect(0,0,W,H);
+      x.save(); x.beginPath(); x.rect(128,0,292,H); x.clip();
+      for(let k=-40;k<70;k++){ x.strokeStyle=k%2?'rgba(104,156,46,.85)':'rgba(181,214,98,.75)'; x.lineWidth=13; x.beginPath(); x.moveTo(110+k*27,-20); x.lineTo(110+k*27+520,1060); x.stroke(); }
+      x.restore();
+      // left charcoal strip with scale numbers
+      x.fillStyle='#565d63'; x.fillRect(0,0,128,H);
+      x.fillStyle='#6b747a'; x.fillRect(112,0,16,H);
+      x.fillStyle='#d8e8b5'; x.font='800 36px Manrope, Arial'; x.textAlign='left'; x.textBaseline='middle';
+      for(let i=0;i<=15;i++){ const val=40-i*5; const yy=64+i*61; x.fillText((val>0?'+':'')+val,15,yy); x.fillStyle='#c6dc90'; x.fillRect(100,yy-2,val>0?24:14,4); x.fillStyle='#d8e8b5'; }
+      // red thermometer line and bulb
+      x.strokeStyle='#e8473a'; x.lineCap='round'; x.lineWidth=20; x.beginPath(); x.moveTo(236,82); x.lineTo(236,956); x.stroke();
+      x.fillStyle='#e8473a'; x.beginPath(); x.arc(236,986,44,0,TAU); x.fill();
+      x.fillStyle='#9fc94a'; x.beginPath(); x.arc(236,986,18,0,TAU); x.fill();
+      // ticks
+      x.strokeStyle='#f3f7e4'; x.lineWidth=7; for(let i=0;i<=15;i++){ const yy=64+i*61; x.beginPath(); x.moveTo(270,yy); x.lineTo(i%2?304:326,yy); x.stroke(); }
+      // panel frame + caption
+      x.strokeStyle='#2f383f'; x.lineWidth=14; x.strokeRect(7,7,W-14,H-14);
+      x.fillStyle='#f4f8e8'; x.fillRect(132,972,280,54); x.fillStyle='#2f383f'; x.font='800 24px Unbounded, Arial'; x.textAlign='center'; x.fillText('ДОМ С ГРАДУСНИКОМ · 1/2',272,1000);
+    });
   }
   if(sub==='mosaic'){
     return makeTex(420,420,(x,W,H)=>{ const r=mulberry32(88); const tile=14; for(let py=0;py<H;py+=tile) for(let px=0;px<W;px+=tile){ const hue=['#3f6fa3','#4e87b8','#2f5d8c','#6aa0c9'][Math.floor(r()*4)]; x.fillStyle=hue; x.fillRect(px+1,py+1,tile-2,tile-2); } const draw=(fn)=>{ for(let py=-1;py<=1;py++) for(let px=-1;px<=1;px++){ x.save(); x.translate(210+px*tile*2,210+py*tile*2); fn(); x.restore(); } }; // Cheburashka face with big ears
@@ -110,7 +131,7 @@ function addFacadeArt(p, tex, w, h, opts={}){
   const ww=Math.min(w,L*0.72), hh=Math.min(h,Math.max(2.2,b.h-2.2)); if(ww<2||hh<1.5) return;
   let baseY=opts.y!=null?opts.y:clamp(b.h*0.58-hh/2, 2.2, Math.max(2.2,b.h-hh-0.4)); if(ww===L*0.72) baseY=clamp(baseY,2.0,Math.max(2.0,b.h-hh-0.35));
   const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.86,metalness:0}); if(opts.glow){ mat.emissive=new THREE.Color('#ffffff'); mat.emissiveMap=tex; mat.emissiveIntensity=.35; }
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(ww,hh),mat); const qx=A[0]+dx*bt+nx*0.13, qz=A[1]+dz*bt+nz*0.13; mesh.position.set(qx,baseY+hh/2,qz); mesh.rotation.y=Math.atan2(nx,nz); mesh.matrixAutoUpdate=false; mesh.updateMatrix(); scene.add(mesh);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(ww,hh),mat); const qx=A[0]+dx*bt+nx*0.13, qz=A[1]+dz*bt+nz*0.13; mesh.position.set(qx,terrainElev(qx,qz)+baseY+hh/2,qz); mesh.rotation.y=Math.atan2(nx,nz); mesh.matrixAutoUpdate=false; mesh.updateMatrix(); scene.add(mesh);
 }
 
 // ---------- 3D artworks ----------
@@ -123,13 +144,13 @@ function buildAllArtworks(){
     if(['mural112','mural_landscape','mural_field','mural_river','mural_yellow','mural_thermo','mosaic','plaque'].includes(sub)){
       const tex=makeArtPanelTex(sub); if(!tex) continue;
       if(sub==='mosaic') addFacadeArt(p,tex,5.5,5.5,{y:clamp(5.5,2.2,10)});
-      else if(sub==='mural_thermo') addFacadeArt(p,tex,4.4,10.5,{y:Math.max(2.4,Math.min(4.5,0))});
+      else if(sub==='mural_thermo') addFacadeArt(p,tex,9.5,26,{y:2.6});
       else if(sub==='mural_yellow') addFacadeArt(p,tex,11,8.5,{y:3.2});
       else if(sub==='plaque') addFacadeArt(p,tex,3.2,1.85,{y:3.4});
       else addFacadeArt(p,tex,sub==='mural_field'||sub==='mural_river'?7.5:5.5,sub==='mural_field'||sub==='mural_river'?5:5,{});
       continue;
     }
-    const G=new THREE.Group(); G.position.set(p.x,0,p.z); scene.add(G); const rnd=mulberry32(hashStr(p.id));
+    const G=new THREE.Group(); G.position.set(p.x,terrainElev(p.x,p.z),p.z); scene.add(G); const rnd=mulberry32(hashStr(p.id));
     const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0,cast=true)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=cast; m.receiveShadow=true; G.add(m); return m; };
     switch(sub){
       case 'giraffe': {
@@ -180,7 +201,7 @@ function starSpriteTex(){
 }
 function makeStarSpriteMat(color,size=1.6,opacity=1){ const tex=HOLIDAY_DECOR?.starTex||(HOLIDAY_DECOR&&HOLIDAY_DECOR.starTex); return new THREE.SpriteMaterial({map:tex,color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}); }
 function makeTree(x,z,scale=1){
-  const G=new THREE.Group(); G.position.set(x,0,z); G.scale.setScalar(scale); scene.add(G);
+  const G=new THREE.Group(); G.position.set(x,terrainElev(x,z),z); G.scale.setScalar(scale); scene.add(G);
   const green=matColor('#1d5638',.9,.02), snow=matColor('#f1f5f9',.92,.02), trunk=matColor('#5b4332',.9,0), gold=matColor('#f4c14d',.3,.65);
   const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0,cast=true)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=cast; m.receiveShadow=true; G.add(m); return m; };
   add(new THREE.CylinderGeometry(0.38,0.58,2.2,10),trunk,0,1.1,0);
@@ -206,12 +227,12 @@ function initHolidayDecor(){
   const tree=makeTree(treeX,treeZ,1.08); HOLIDAY_DECOR.trees.push(tree); addColliderCircleLocal(cx,cz,-6.4,3.7,1.5,10,3.1);
   // garland swags around the four tall plaza lamps
   const anchors=[[9.26,9.26],[-9.26,9.26],[-9.26,-9.26],[9.26,-9.26]]; const bulbs=[]; const wireMat=new THREE.MeshBasicMaterial({color:'#2b2520'}); for(let i=0;i<4;i++){ const a=anchors[i], b=anchors[(i+1)%4]; for(let k=0;k<=40;k++){ const f=k/40; const y=3.62-Math.sin(f*Math.PI)*0.95; bulbs.push([a[0]+(b[0]-a[0])*f, y, a[1]+(b[1]-a[1])*f, k%HOLIDAY_PALETTE.length]); } }
-  const gGeo=new THREE.SphereGeometry(0.085,6,5); const gMat=new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false}); const gMesh=new THREE.InstancedMesh(gGeo,gMat,bulbs.length); const dm=new THREE.Object3D(), col=new THREE.Color(), rnd=mulberry32(99); bulbs.forEach((b,i)=>{ dm.position.set(cx+b[0],b[1],cz+b[2]); dm.scale.setScalar(0.9+rnd()*0.4); dm.updateMatrix(); gMesh.setMatrixAt(i,dm.matrix); col.set(HOLIDAY_PALETTE[b[3]]); gMesh.setColorAt(i,col); }); gMesh.instanceMatrix.needsUpdate=true; gMesh.instanceColor.needsUpdate=true; scene.add(gMesh); HOLIDAY_DECOR.garland=gMesh;
+  const gGeo=new THREE.SphereGeometry(0.085,6,5); const gMat=new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false}); const gMesh=new THREE.InstancedMesh(gGeo,gMat,bulbs.length); const dm=new THREE.Object3D(), col=new THREE.Color(), rnd=mulberry32(99); const msY=terrainElev(cx,cz); bulbs.forEach((b,i)=>{ dm.position.set(cx+b[0],msY+b[1],cz+b[2]); dm.scale.setScalar(0.9+rnd()*0.4); dm.updateMatrix(); gMesh.setMatrixAt(i,dm.matrix); col.set(HOLIDAY_PALETTE[b[3]]); gMesh.setColorAt(i,col); }); gMesh.instanceMatrix.needsUpdate=true; gMesh.instanceColor.needsUpdate=true; scene.add(gMesh); HOLIDAY_DECOR.garland=gMesh;
   // red ribbons around plaza lamp bollards
-  for(const a of [[9.3,9.3],[-9.3,9.3],[-9.3,-9.3],[9.3,-9.3]]){ const rib=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.35,8,1,true),new THREE.MeshStandardMaterial({color:'#c92f2f',roughness:.6,side:THREE.DoubleSide})); rib.position.set(cx+a[0],2.55,cz+a[1]); scene.add(rib); }
+  for(const a of [[9.3,9.3],[-9.3,9.3],[-9.3,-9.3],[9.3,-9.3]]){ const rib=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.35,8,1,true),new THREE.MeshStandardMaterial({color:'#c92f2f',roughness:.6,side:THREE.DoubleSide})); rib.position.set(cx+a[0],terrainElev(cx+a[0],cz+a[1])+2.55,cz+a[1]); scene.add(rib); }
   // — festive ornaments on street lamps near the centre —
   const mats={gold:new THREE.SpriteMaterial({map:starTex,color:'#ffd15c',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}), red:new THREE.SpriteMaterial({map:starTex,color:'#ff5a48',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}), cyan:new THREE.SpriteMaterial({map:starTex,color:'#6fe3da',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})}; const keys=['gold','red','cyan']; const lamps=window.__lampPositions||[];
-  lamps.forEach((p,i)=>{ if(Math.hypot(p[0]+220,p[1]-20)>680) return; if(HOLIDAY_DECOR.lampSprites.length>=64) return; const sp=new THREE.Sprite(mats[keys[i%3]]); sp.position.set(p[0],6.55,p[1]); const sc=1.35+(i%4)*0.16; sp.scale.set(sc,sc,1); scene.add(sp); HOLIDAY_DECOR.lampSprites.push(sp); });
+  lamps.forEach((p,i)=>{ if(Math.hypot(p[0]+220,p[1]-20)>680) return; if(HOLIDAY_DECOR.lampSprites.length>=64) return; const sp=new THREE.Sprite(mats[keys[i%3]]); sp.position.set(p[0],terrainElev(p[0],p[1])+6.55,p[1]); const sc=1.35+(i%4)*0.16; sp.scale.set(sc,sc,1); scene.add(sp); HOLIDAY_DECOR.lampSprites.push(sp); });
   // — the Star of Bethlehem —
   const sdir=new THREE.Vector3(0.118,0.199,-0.973).normalize();
   const ss=new THREE.Sprite(new THREE.SpriteMaterial({map:starTex,color:'#fff3c4',transparent:true,opacity:.95,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})); ss.scale.set(190,190,1); ss.renderOrder=5; scene.add(ss); HOLIDAY_DECOR.starSprite=ss; HOLIDAY_DECOR.starDir=sdir; HOLIDAY_DECOR.starGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:starTex,color:'#8db7ff',transparent:true,opacity:.45,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})); HOLIDAY_DECOR.starGlow.scale.set(420,420,1); HOLIDAY_DECOR.starGlow.renderOrder=4; scene.add(HOLIDAY_DECOR.starGlow);

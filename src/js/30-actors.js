@@ -126,7 +126,7 @@ function initPlayer(){
   const tail=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),hm); tail.scale.set(0.82,2.5,0.82); tail.position.set(0,-0.47,-0.15); tail.rotation.x=0.28; tail.castShadow=true; playerHairLong.add(tail);
   const tie=new THREE.Mesh(new THREE.TorusGeometry(0.062,0.022,6,12),playerMats.hat); tie.position.set(0,-0.33,-0.115); tie.rotation.x=1.1; playerHairLong.add(tie);
   playerHairLong.visible=false; playerParts.head.add(playerHairLong);
-  playerRoot.position.set(player.x,0,player.z); playerRoot.rotation.y=player.rot;
+  playerRoot.position.set(player.x,terrainElev(player.x,player.z),player.z); playerRoot.rotation.y=player.rot;
   applyGender();
 }
 function applyGender(){
@@ -183,13 +183,13 @@ function updatePlayer(dt){
   const amp=clamp(sp/3.1,0,1.5)*(sprint?0.95:0.55);
   const sw=Math.sin(p.phase), cw=Math.cos(p.phase);
   const P=playerParts;
-  if(ui.viewMode===1){ playerRoot.position.set(p.x,p.y,p.z); playerRoot.rotation.set(0,p.rot,0); return; }
+  if(ui.viewMode===1){ playerRoot.position.set(p.x,terrainElev(p.x,p.z)+p.y,p.z); playerRoot.rotation.set(0,p.rot,0); return; }
   if(!p.grounded){ P.legL.rotation.x=lerp(P.legL.rotation.x,-0.55,0.2); P.legR.rotation.x=lerp(P.legR.rotation.x,0.35,0.2); P.armL.rotation.x=lerp(P.armL.rotation.x,-1.1,0.2); P.armR.rotation.x=lerp(P.armR.rotation.x,-0.6,0.2); }
   else { const targetL=sw*amp, targetR=-sw*amp; P.legL.rotation.x=lerp(P.legL.rotation.x,targetL,1-Math.exp(-dt*18)); P.legR.rotation.x=lerp(P.legR.rotation.x,targetR,1-Math.exp(-dt*18)); P.armL.rotation.x=lerp(P.armL.rotation.x,-sw*amp*0.85,1-Math.exp(-dt*16)); P.armR.rotation.x=lerp(P.armR.rotation.x,sw*amp*0.85,1-Math.exp(-dt*16)); }
   P.armL.rotation.z=0.06+Math.abs(sw)*0.04; P.armR.rotation.z=-0.06-Math.abs(sw)*0.04;
   const bob=p.grounded?Math.abs(cw)*0.035*clamp(sp/3.1,0,1.5)+Math.sin(nowSec()*1.7)*0.008:0;
   p.yOffset=bob;
-  playerRoot.position.set(p.x,p.y+bob,p.z); playerRoot.rotation.y=p.rot; playerRoot.rotation.x=sprint&&p.moving&&p.grounded?0.06:0;
+  playerRoot.position.set(p.x,terrainElev(p.x,p.z)+p.y+bob,p.z); playerRoot.rotation.y=p.rot; playerRoot.rotation.x=sprint&&p.moving&&p.grounded?0.06:0;
 }
 let lastBoundaryWarn=0;
 function boundaryWarn(){ const t=nowSec(); if(t-lastBoundaryWarn>6){ lastBoundaryWarn=t; showToast('Дальше начинается лес и соседние деревни — вернитесь в Копище','',3000); } }
@@ -197,7 +197,7 @@ function boundaryWarn(){ const t=nowSec(); if(t-lastBoundaryWarn>6){ lastBoundar
 // ---------- camera ----------
 function updateCamera(dt){
   if(ui.phase==='menu'||ui.phase==='loading'){
-    cam.menuT+=dt;
+    if(!ui.modal) cam.menuT+=dt; // freeze the orbiting menu camera while a modal/map is open
     const t=cam.menuT*0.035;
     const px=-250+Math.sin(t)*170, pz=-20+Math.cos(t)*210, py=52+Math.sin(t*1.7)*9;
     camera.position.set(px,py,pz);
@@ -215,7 +215,7 @@ function updateCamera(dt){
   if(ui.viewMode===1 && !player.inCar){
     if(cockpitGroup) cockpitGroup.visible=false;
     cam.pitch=clamp(cam.pitch,-1.1,1.1);
-    const bob=Math.sin(player.phase*2.0)*0.028*clamp(player.speed/4,0,1)+Math.sin(nowSec()*1.7)*0.006; const eye=player.y+1.62+bob;
+    const bob=Math.sin(player.phase*2.0)*0.028*clamp(player.speed/4,0,1)+Math.sin(nowSec()*1.7)*0.006; const eye=terrainElev(player.x,player.z)+player.y+1.62+bob;
     const k=1-Math.exp(-dt*26); camera.position.x=lerp(camera.position.x,player.x,k); camera.position.y=lerp(camera.position.y,eye,k); camera.position.z=lerp(camera.position.z,player.z,k);
     camera.rotation.order='YXZ'; camera.rotation.set(-cam.pitch, cam.yaw, 0);
     cam.look.set(player.x,eye,player.z); setFov(70); skyMesh.position.copy(camera.position); return;
@@ -224,18 +224,18 @@ function updateCamera(dt){
   if(ui.viewMode===1 && player.inCar && player.carIdx>=0 && fleet[player.carIdx]){
     const c=fleet[player.carIdx]; if(cockpitGroup) cockpitGroup.visible=true; if(cockpitWheel) cockpitWheel.rotation.z=-c.steer*2.6;
     const ca=Math.cos(c.angle), sa=Math.sin(c.angle); const lx=-0.16, lz=-0.35; const px=c.x+lx*ca+lz*sa, pz=c.z-lx*sa+lz*ca;
-    const shake=Math.sin(performance.now()*0.045)*0.006*clamp(Math.abs(c.speed)/14,0,1); const eyeY=1.335+shake;
+    const shake=Math.sin(performance.now()*0.045)*0.006*clamp(Math.abs(c.speed)/14,0,1); const eyeY=terrainElev(c.x,c.z)+(c.y||0)+1.335+shake;
     camera.position.set(px,eyeY,pz); camera.rotation.order='YXZ'; camera.rotation.set(-0.055, c.angle-Math.PI/2, -c.steer*0.045);
     cam.look.set(px+Math.cos(c.angle)*10, eyeY, pz-Math.sin(c.angle)*10); setFov(68+clamp(Math.abs(c.speed)/28,0,1)*9); skyMesh.position.copy(camera.position); return;
   }
   if(cockpitGroup) cockpitGroup.visible=false;
   let tx,ty,tz, wantDist, wantPitch;
   if(player.inCar && player.carIdx>=0 && fleet[player.carIdx]){
-    const c=fleet[player.carIdx]; tx=c.x; ty=1.35; tz=c.z; wantDist=10.6; wantPitch=0.235;
+    const c=fleet[player.carIdx]; tx=c.x; ty=terrainElev(c.x,c.z)+(c.y||0)+1.35; tz=c.z; wantDist=10.6; wantPitch=0.235;
     const targetYaw=-c.angle-Math.PI/2; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*8.5)); // camera is ALWAYS behind the car
     cam.targetDist=clamp(input.wheel?cam.targetDist+input.wheel*1.2:wantDist, 6.2, 15.5); if(!input.wheel) cam.targetDist=lerp(cam.targetDist, wantDist, 1-Math.exp(-dt*3.2)); cam.pitch=lerp(cam.pitch,wantPitch,1-Math.exp(-dt*6.5));
   } else {
-    tx=player.x; ty=player.y+1.55+(player.yOffset||0); tz=player.z; wantDist=5.7;
+    tx=player.x; ty=terrainElev(player.x,player.z)+player.y+1.55+(player.yOffset||0); tz=player.z; wantDist=5.7;
     if(input.wheel) cam.targetDist=clamp(cam.targetDist+input.wheel*0.004, 2.6, 12.5); cam.targetDist=clamp(cam.targetDist,2.6,12.5);
     cam.pitch=clamp(cam.pitch, -0.12, 1.15);
     // walking: the camera is ALWAYS behind the character's back
@@ -253,7 +253,7 @@ function updateCamera(dt){
     if(cameraBlocked(sx,sy,sz)){ blockedAt=f; break; }
   }
   if(blockedAt>0) dist=Math.max(1.25, dist*(blockedAt-0.05));
-  const px=tx+ox*dist, py=Math.max(0.42, ty+oy*dist+0.25), pz=tz+oz*dist;
+  const px=tx+ox*dist, pz=tz+oz*dist, py=Math.max(terrainElev(px,pz)+0.5, ty+oy*dist+0.25);
   const k=1-Math.exp(-dt*(blockedAt>0?22:15));
   camera.position.x=lerp(camera.position.x,px,k); camera.position.y=lerp(camera.position.y,py,k); camera.position.z=lerp(camera.position.z,pz,k);
   cam.look.x=lerp(cam.look.x,tx,1-Math.exp(-dt*20)); cam.look.y=lerp(cam.look.y,ty,1-Math.exp(-dt*20)); cam.look.z=lerp(cam.look.z,tz,1-Math.exp(-dt*20));
@@ -289,7 +289,7 @@ function updateParticles(dt, season, t){
   const pz = ui.phase==='playing' ? (player.inCar?fleet[player.carIdx].z:player.z) : camera.position.z;
   for(const key of ['snow','leaves','petals']){
     const sys=particleSys[key]; if(!sys) continue; const on=key===cur; sys.pts.visible=on; if(!on) continue;
-    sys.pts.position.set(px,0,pz); const pos=sys.pos, data=sys.data, n=sys.count;
+    sys.pts.position.set(px,terrainElev(px,pz),pz); const pos=sys.pos, data=sys.data, n=sys.count;
     for(let i=0;i<n;i++){
       const d=data[i]; let x=pos[i*3], y=pos[i*3+1], z=pos[i*3+2];
       y-=d.fall*dt; x+=(Math.sin(t*0.8+d.ph)*d.sway + d.wind)*dt; z+=(Math.cos(t*0.65+d.ph)*d.sway*0.8 + d.wind*0.35)*dt;

@@ -16,7 +16,7 @@ const CAT_META = {
   school:{label:'Образование',icon:'🎓',cls:''}, service:{label:'Сервис',icon:'⚙',cls:'cyan'}
 };
 const LM_FACTS = {
-  kostel:['Католический храм','Монастырь капуцинов · Авиационная ул., 4'], orthodox:['Православный храм','ул. Лопацина (Лопатина), 17 · Кедровый квартал'],
+  kostel:['Католический храм','Монастырь капуцинов · Авиационная ул., 4'], orthodox:['Домовый храм','1-й этаж дома №17 · ул. Лопатина'],
   memorial:['1941–1943','Более 30 000 жертв расстрелов'], fountain:['Кедровый квартал','Центральная площадь'], vitruvian:['Стрит-арт','ул. Леонардо да Винчи, 1'],
   los:['Скульптура','Квартал Форрест'], sobaka:['Жанровая скульптура','ул. Артёма Микояна'], propeller:['Детская площадка','Авиа-квартал'], lake:['Лесное озеро','Восточная окраина Копище'],
   private_sector:['Частный сектор','Улицы Лесная, Криничная, Южная'], lopatina:['Улица Лопатина','Старая улица Копища'], school1:['Школа','Авиационная ул., 2'], main_square:['Центральная площадь','Начало пешеходного бульвара'], mural_nebo:['Мурал','Небесная ул., 4']
@@ -50,9 +50,9 @@ const MISSIONS = [
   { id:'memory', title:'Помнить', desc:'К северу от кварталов, на опушке леса, находится братская могила жертв расстрелов 1941–1943 годов. Доезжайте или дойдите до мемориала и почтите память погибших.', reward:180,
     steps:[{target:'memorial', action:'visit', label:'Посетите братскую могилу и мемориал', btn:'Почтить память'}],
     doneText:'На северной окраине Копища покоятся останки более 30 тысяч советских военнопленных, партизан, подпольщиков и мирных жителей.' },
-  { id:'lopatina', title:'Тихие улицы', desc:'Копище — это не только новостройки. Начните с улицы Лопатина и церкви Благовещения, а затем отправляйтесь в старое Копище — северный частный сектор с деревянными домами, садами и огородами.', reward:220,
-    steps:[{target:'orthodox', action:'visit', label:'Посетите церковь Благовещения на ул. Лопатина, 17', btn:'Осмотреть храм'}, {target:'private_sector', action:'visit', label:'Доезжайте до старого частного сектора (ул. Лесная, Криничная, Южная)', btn:'Прогуляться по частному сектору'}],
-    doneText:'Старое Копище живёт рядом с высотками: за заборами — яблони, теплицы, собаки и размеренные разговоры соседей, а по Лопатина бегают дети в школу.' },
+  { id:'lopatina', title:'Тихие улицы', desc:'Копище — это не только новостройки. Начните с улицы Лопатина и домового храма Благовещения на первом этаже дома №17, а затем отправляйтесь в старое Копище — северный частный сектор с деревянными домами, садами и огородами.', reward:220,
+    steps:[{target:'orthodox', action:'visit', label:'Посетите домовый храм Благовещения на ул. Лопатина, 17', btn:'Осмотреть храм'}, {target:'private_sector', action:'visit', label:'Доезжайте до старого частного сектора (ул. Лесная, Криничная, Южная)', btn:'Прогуляться по частному сектору'}],
+    doneText:'Старое Копище живёт рядом с высотками: домовый храм Благовещения занимает первый этаж 23-этажки, а за заборами — яблони, теплицы и размеренные разговоры соседей.' },
   { id:'kedr', title:'Кедровый квартал', desc:'Отправляйтесь на юг, к фонтану в Кедровом квартале, а затем найдите мурал «Витрувианский человек» на улице Леонардо да Винчи.', reward:260,
     steps:[{target:'fountain', action:'visit', label:'Посетите фонтан в Кедровом квартале', btn:'Посмотреть фонтан'}, {target:'vitruvian', action:'visit', label:'Найдите мурал «Витрувианский человек»', btn:'Рассмотреть мурал'}],
     doneText:'Фонтан, муралы и арт-объекты — часть концепции «города в лесу», где искусство живёт прямо во дворах.' },
@@ -136,9 +136,9 @@ function resetGame(){
 function animateWorldFX(dt,t){
   if(missionMarker){
     const show = (ui.phase==='playing'||ui.phase==='paused') && !!missionMarkerTarget && !player.inFlight; missionMarker.visible=show;
-    if(show && missionMarkerTarget){ missionMarker.position.set(missionMarkerTarget.x,0,missionMarkerTarget.z); const u=missionMarker.userData; u.diamond.position.y=3.55+Math.sin(t*2.4)*0.18; u.diamond.rotation.y=t*1.8; u.diamond.scale.setScalar(1.15); const p=1+Math.sin(t*3.2)*0.06; u.ring.scale.set(p,p,1); u.ring2.scale.set(2-p,2-p,1); u.beam.material.opacity=0.32+0.10*Math.sin(t*2.2); }
+    if(show && missionMarkerTarget){ missionMarker.position.set(missionMarkerTarget.x,terrainElev(missionMarkerTarget.x,missionMarkerTarget.z),missionMarkerTarget.z); const u=missionMarker.userData; u.diamond.position.y=3.55+Math.sin(t*2.4)*0.18; u.diamond.rotation.y=t*1.8; u.diamond.scale.setScalar(1.15); const p=1+Math.sin(t*3.2)*0.06; u.ring.scale.set(p,p,1); u.ring2.scale.set(2-p,2-p,1); u.beam.material.opacity=0.32+0.10*Math.sin(t*2.2); }
   }
-  for(let i=0;i<collectibleMeshes.length;i++){ const c=collectibleMeshes[i]; if(c.collected) continue; c.mesh.rotation.y=t*1.5+i*0.6; c.mesh.position.y=c.baseY+Math.sin(t*2.1+i*1.3)*0.2; }
+  for(let i=0;i<collectibleMeshes.length;i++){ const c=collectibleMeshes[i]; if(c.collected) continue; c.mesh.rotation.y=t*1.5+i*0.6; c.mesh.position.y=terrainElev(c.mesh.position.x,c.mesh.position.z)+c.baseY+Math.sin(t*2.1+i*1.3)*0.2; }
   if(landmarkState.propeller) landmarkState.propeller.rotation.z += dt*0.55;
   if(landmarkState.fountainJets && landmarkState.fountainJets.visible){ landmarkState.fountainJets.children.forEach((j,i)=>{ j.scale.y=0.88+0.16*Math.sin(t*4.2+i*1.7); }); }
   if(landmarkState.flames){ landmarkState.flames.forEach((f,i)=>{ f.scale.y=0.86+0.2*Math.sin(t*(7+i*2.3)); f.rotation.y=t*1.5; }); }
@@ -417,12 +417,31 @@ function initMapBase(){
   // street labels for big map (longest ways, max 2 per street)
   const byStreet=new Map(); for(const r of W.roads){ if(r.s<0||r.len<18) continue; if(!['trunk','primary','secondary','tertiary','residential','unclassified','pedestrian','living_street','service'].includes(r.c)) continue; let a=byStreet.get(r.s); if(!a){a=[];byStreet.set(r.s,a);} a.push(r); }
   for(const [si,arr] of byStreet){ arr.sort((a,b)=>b.len-a.len); const chosen=arr.slice(0, arr[0].len>600?2:1); for(const r of chosen){ if(r.len<34) continue; const mid=r.p[Math.floor(r.p.length/2)]; let ang=0; const i=Math.max(1,Math.floor(r.p.length/2)); const dx=r.p[i][0]-r.p[i-1][0], dz=r.p[i][1]-r.p[i-1][1]; ang=Math.atan2(dz,dx); if(ang>Math.PI/2||ang<-Math.PI/2) ang+=Math.PI; const nm=W.streets[si].n; if(!nm||nm.startsWith('МКАД,')) continue; MAPB.streets.push({name:nm,x:mid[0],z:mid[1],ang,len:r.len}); } }
+  // hillshade overlay from the real SRTM elevation grid (makes hills, the lake hollow and the airfield plateau readable on the map)
+  if(TERRAIN){
+    try{
+      const sw=720, sh=Math.round(sw*(EXT.maxZ-EXT.minZ)/(EXT.maxX-EXT.minX)); const sc=document.createElement('canvas'); sc.width=sw; sc.height=sh; const sx=sc.getContext('2d');
+      const Lx=-0.55, Ly=0.62, Lz=-0.56; const img=sx.createImageData(sw,sh), d=img.data;
+      for(let j=0;j<sh;j++) for(let i=0;i<sw;i++){
+        const wx=EXT.minX+(i+0.5)/sw*(EXT.maxX-EXT.minX), wz=EXT.minZ+(j+0.5)/sh*(EXT.maxZ-EXT.minZ);
+        const ddx=(terrainElev(wx+14,wz)-terrainElev(wx-14,wz))/28, ddz=(terrainElev(wx,wz+14)-terrainElev(wx,wz-14))/28;
+        const inv=1/Math.hypot(ddx,1,ddz); let hs=(-ddx*Lx*inv)+(1*Ly*inv)+(-ddz*Lz*inv); hs=clamp((hs-0.36)/0.56,0,1);
+        const k=(j*sw+i)*4; const a=Math.abs(hs-0.52)*2.3*0.72; const hi=hs>0.52;
+        d[k]=hi?255:24; d[k+1]=hi?250:44; d[k+2]=hi?236:64; d[k+3]=Math.round(clamp(a,0,0.68)*255);
+      }
+      sx.putImageData(img,0,0); x.save(); x.imageSmoothingEnabled=true; x.imageSmoothingQuality='high'; x.drawImage(sc, X(EXT.minX), Y(EXT.minZ), (EXT.maxX-EXT.minX)*ppm, (EXT.maxZ-EXT.minZ)*ppm); x.restore();
+    }catch(e){}
+  }
 }
 function resizeBigMap(){
   const cv=$('bigmap'); if(!cv) return null; const wrap=$('map-wrap'); const r=wrap.getBoundingClientRect(); if(r.width<20||r.height<20) return null; const dpr=Math.min(2,window.devicePixelRatio||1); cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr); const fit=Math.min(r.width/(EXT.maxX-EXT.minX), r.height/(EXT.maxZ-EXT.minZ)); mapView.min=fit*0.92; mapView.max=fit*16; return {w:r.width,h:r.height,dpr,fit};
 }
 function fitBigMap(initial=true){
-  const dims=resizeBigMap(); if(!dims) return; if(initial){ mapView.scale=Math.max(dims.fit*1.04, dims.w/(EXT.maxX-EXT.minX)); mapView.cx=-70; mapView.cz=10; clampMapCenter(); } else { const cover=Math.max(dims.fit*0.97, Math.min(dims.w/(EXT.maxX-EXT.minX), dims.h/(EXT.maxZ-EXT.minZ))); mapView.scale=cover; mapView.cx=(EXT.minX+EXT.maxX)/2; mapView.cz=(EXT.minZ+EXT.maxZ)/2; } drawBigMap();
+  const dims=resizeBigMap(); if(!dims) return;
+  // show the whole village (all streets, the airfield, the lake, old Kopishche) with a small margin
+  const whole=Math.min(dims.w/(EXT.maxX-EXT.minX), dims.h/(EXT.maxZ-EXT.minZ))*(initial?1.02:1.0);
+  mapView.scale=Math.max(mapView.min, whole);
+  mapView.cx=(EXT.minX+EXT.maxX)/2; mapView.cz=(EXT.minZ+EXT.maxZ)/2; clampMapCenter(); drawBigMap();
 }
 function openMapModal(fromPause=false){
   const html=`<div class="modal-head"><div><span class="eyebrow">КАРТА КОПИЩЕ · МАСШТАБ 1:1</span><h2 class="modal-title">Новая Боровая, частный сектор и улица Лопатина</h2><div class="modal-sub">Колесо мыши — масштаб · перетаскивание — сдвиг · наведите на значок, чтобы увидеть название</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
@@ -453,7 +472,7 @@ function setupBigMapEvents(){
   window.addEventListener('resize',()=>{ if(ui.mapOpen) fitBigMap(true); });
 }
 function clampMapCenter(){ mapView.cx=clamp(mapView.cx,EXT.minX+60,EXT.maxX-60); mapView.cz=clamp(mapView.cz,EXT.minZ+60,EXT.maxZ-60); }
-function updateMapCoords(x,z){ const el=$('map-coords'); if(!el) return; const lon=W.meta.lon0+x/W.meta.mlon, lat=W.meta.lat0-z/W.meta.mlat; el.textContent=`${x>=0?'+':''}${Math.round(x)} м, ${z>=0?'+':''}${Math.round(z)} м · ${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E`; }
+function updateMapCoords(x,z){ const el=$('map-coords'); if(!el) return; const lon=W.meta.lon0+x/W.meta.mlon, lat=W.meta.lat0-z/W.meta.mlat; const alt=TERRAIN?` · ${Math.round(TERRAIN.datum+terrainElev(x,z))} м н.у.м.`:''; el.textContent=`${x>=0?'+':''}${Math.round(x)} м, ${z>=0?'+':''}${Math.round(z)} м${alt} · ${lat.toFixed(5)}° N, ${lon.toFixed(5)}° E`; }
 function updateMapTooltip(px,py,wx,wz){
   const tip=$('map-tooltip'); if(!tip) return; let best=null, bd=18/mapView.scale+12;
   for(const p of W.pois){ if(p.landmark !== 1 && p.cat==='art') continue; const d=Math.hypot(p.x-wx,p.z-wz); if(d<bd){ bd=d; best=p; } }
@@ -489,10 +508,15 @@ function drawBigMap(){
   // POIs
   ctx.save(); const target=activeTargetPoi(); const lm=[], others=[];
   for(const p of W.pois){ if(p.landmark) lm.push(p); else others.push(p); }
-  for(const p of others){ if(p.x<vx0-30||p.x>vx1+30||p.z<vz0-30||p.z>vz1+30) continue; const [x,y]=S(p.x,p.z); if(x<0||x>w||y<0||y>h) continue; if(s>0.2) drawPoiIcon(ctx,x,y,p); if(s>0.78 && (p.x===mapView.hoverPoi?.x)) {}
-    if(s>1.15 && p.prio>=7 && p.name.length<26 && !(target && (p.id===target.id||p.mid===target.mid))){ ctx.save(); ctx.font='700 10.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+10; if(x-tw/2>0&&x+tw/2<w&&ty+14<h){ ctx.fillStyle='rgba(8,13,21,.8)'; ctx.beginPath(); ctx.roundRect(x-tw/2-5,ty-1,tw+10,15,5); ctx.fill(); ctx.fillStyle='#eaf1f7'; ctx.fillText(p.name,x,ty+1); } ctx.restore(); }
+  for(const p of others){ if(p.x<vx0-30||p.x>vx1+30||p.z<vz0-30||p.z>vz1+30) continue; const [x,y]=S(p.x,p.z); if(x<0||x>w||y<0||y>h) continue; if(s>0.38) drawPoiIcon(ctx,x,y,p);
+    if(s>0.95 && p.prio>=7 && p.name.length<26 && !(target && (p.id===target.id||p.mid===target.mid))){ ctx.save(); ctx.font='700 10.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+10; if(x-tw/2>0&&x+tw/2<w&&ty+14<h){ ctx.fillStyle='rgba(8,13,21,.8)'; ctx.beginPath(); ctx.roundRect(x-tw/2-5,ty-1,tw+10,15,5); ctx.fill(); ctx.fillStyle='#eaf1f7'; ctx.fillText(p.name,x,ty+1); } ctx.restore(); }
   }
-  for(const p of lm){ const [x,y]=S(p.x,p.z); if(x<-30||x>w+30||y<-30||y>h+30) continue; drawPoiIcon(ctx,x,y,p); const isT=target&&(p.id===target.id||(p.mid&&p.mid===target.mid)); if(s>0.21 && (!p.art || s>0.52 || isT)){ ctx.save(); ctx.font='800 11.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+14; const lx=clamp(x,tw/2+8,w-tw/2-8); ctx.fillStyle='rgba(8,13,21,.82)'; ctx.beginPath(); ctx.roundRect(lx-tw/2-6,ty-2,tw+12,18,6); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText(p.name,lx,ty+1); ctx.restore(); } }
+  // landmark icons first, then non-overlapping labels (the active mission target always gets a label on top)
+  const labelBoxes=[]; const lmDraw=[];
+  for(const p of lm){ const [x,y]=S(p.x,p.z); if(x<-30||x>w+30||y<-30||y>h+30) continue; drawPoiIcon(ctx,x,y,p); lmDraw.push({p,x,y,t:target&&(p.id===target.id||(p.mid&&p.mid===target.mid))}); }
+  const drawLmLabel=(o)=>{ const {p,x,y,t}=o; ctx.save(); ctx.font='800 11px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+14; const lx=clamp(x,tw/2+8,w-tw/2-8); const box={x:lx-tw/2-6,y:ty-2,w:tw+12,h:18}; if(!t && labelBoxes.some(b=>!(box.x+box.w<b.x-3||box.x>b.x+b.w+3||box.y+box.h<b.y-2||box.y>b.y+b.h+2))){ ctx.restore(); return; } labelBoxes.push(box); ctx.fillStyle=t?'rgba(120,82,8,.95)':'rgba(8,13,21,.82)'; ctx.beginPath(); ctx.roundRect(box.x,box.y,box.w,box.h,6); ctx.fill(); if(t){ ctx.strokeStyle='#ffd36a'; ctx.lineWidth=1.2; ctx.stroke(); } ctx.fillStyle='#fff'; ctx.fillText(p.name,lx,ty+1); ctx.restore(); };
+  for(const o of lmDraw){ if(!o.t && s>0.17 && (!o.p.art || s>0.5)) drawLmLabel(o); }
+  for(const o of lmDraw){ if(o.t) drawLmLabel(o); }
   ctx.restore();
   // collectibles
   for(let i=0;i<W.collectibles.length;i++){ const c=W.collectibles[i]; const [x,y]=S(c.x,c.z); if(x<0||x>w||y<0||y>h) continue; ctx.save(); if(state.collected.has(i)){ ctx.globalAlpha=.45; ctx.fillStyle='#8a97a6'; ctx.beginPath(); ctx.arc(x,y,4,0,TAU); ctx.fill(); } else { ctx.translate(x,y); ctx.rotate(-0.5); ctx.fillStyle='#ffd45c'; ctx.strokeStyle='#4b3500'; ctx.lineWidth=1.4; ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-7,-6); ctx.lineTo(-3,0); ctx.lineTo(-7,6); ctx.closePath(); ctx.fill(); ctx.stroke(); } ctx.restore(); }
@@ -560,6 +584,7 @@ function updateLocationChip(){
   for(const i of nearbyBuildingsFast(tx,tz,45)){ const b=W.buildings[i]; if(!b.addr||b.k==='shed'||b.k==='canopy') continue; const d=Math.hypot(b.c[0]-tx,b.c[1]-tz); if(d<bd){bd=d;bestB=i;} }
   if(bestB>=0){ const b=W.buildings[bestB]; text=`Копище · ${b.addr}`; }
   else { const rd=nearestRoadInfo(tx,tz,45,r=>r.s>=0&&['secondary','tertiary','residential','unclassified','pedestrian','service','footway'].includes(r.c)); if(rd && rd.name) text=`Копище · ${rd.name}`; }
+  if(TERRAIN) text+=` · ${Math.round(TERRAIN.datum+terrainElev(tx,tz))} м`;
   const el=$('location-text'); if(el && el.textContent!==text) el.textContent=text;
 }
 function updateLockHint(){
@@ -705,6 +730,7 @@ function updateHUDLive(t){
 function exposeDebugApi(){
   window.__K = {
     W, state, player, cam, fleet, MISSIONS, colliders, ENV, camera, renderer, scene, mapView, input,
+    terrain: { elev: terrainElev, raw: terrainRaw, datum: TERRAIN ? TERRAIN.datum : 0, info: TERRAIN ? { min:TERRAIN.min, max:TERRAIN.max, source:TERRAIN.source, url:TERRAIN.url, airfieldLevel:TERRAIN.airfieldLevel } : null },
     get phase(){ return ui.phase; }, get currentPOI(){ return currentPOI; }, get target(){ return activeTargetPoi(); }, get step(){ return currentStep(); }, get season(){ return seasonState; },
     now:()=>getMinskNow(), solar:()=>solarPosition(getMinskNow()),
     teleport(x,z,yaw=null){ player.x=x; player.z=z; player.y=0; player.vx=0; player.vz=0; resolveCircle(player,0.36); if(yaw!=null){ cam.yaw=yaw; } cam.look.set(player.x,1.55,player.z); },
@@ -733,7 +759,9 @@ function frame(ts){
   updateClouds(dt); updateParticles(dt, seasonState, t/1000); animateWorldFX(dt, t/1000); updateHoliday(dt, t/1000); audioUpdate(dt);
   if(ui.mapOpen && t-lastBigMapDraw>120){ lastBigMapDraw=t; if(!mapView.drag) drawBigMap(); }
   for(const k in input.pressed) input.pressed[k]=false;
-  renderer.render(scene,camera);
+  // While a modal (map / pause / character chooser / help) is open, keep the last WebGL frame frozen:
+  // this prevents flicker and backdrop-blur shimmer and saves battery on phones.
+  if(!isModalOpen()) renderer.render(scene,camera);
 }
 async function initGame(){
   try{

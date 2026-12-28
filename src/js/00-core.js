@@ -108,13 +108,22 @@ function showToast(text, type='', ms=3200){
 }
 
 // ---------- modal shell ----------
+let _ghostTouchDown=false, _ghostArm=false;
+window.addEventListener('pointerdown', e=>{ if(e.pointerType==='touch'){ _ghostTouchDown=true; if(performance.now()-ui.modalOpenedAt>80) _ghostArm=false; } }, true);
+window.addEventListener('pointerup', ()=>{ _ghostTouchDown=false; }, true);
+window.addEventListener('pointercancel', ()=>{ _ghostTouchDown=false; }, true);
+window.addEventListener('click', e=>{ if(_ghostArm && e.pointerType==='touch'){ e.stopPropagation(); e.preventDefault(); _ghostArm=false; } }, true);
 function openModal(html, opts={}){
   const root = $('modal-root');
   ui.modalOpts = opts;
   root.innerHTML = `<div class="modal ${opts.size||''}" role="document">${html}</div>`;
   root.classList.remove('hidden');
   ui.modal = root.firstElementChild; ui.modalOpenedAt = performance.now();
-  root.onclick = (e)=>{ if(e.target===root && opts.dismissible!==false && performance.now()-ui.modalOpenedAt>350) closeModal(); };
+  // If a modal was opened during an active touch (e.g. button E on pointerdown), the browser's synthetic
+  // "ghost click" after touchEnd must not hit the freshly opened modal (action / close button / backdrop).
+  _ghostArm = _ghostTouchDown;
+  // 800 ms backdrop guard as a second line of defence
+  root.onclick = (e)=>{ if(e.target===root && opts.dismissible!==false && performance.now()-ui.modalOpenedAt>800) closeModal(); };
   root.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal()));
   if(ui.phase==='playing') { input.keys = Object.create(null); hidePrompts(); }
   return ui.modal;

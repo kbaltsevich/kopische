@@ -7,6 +7,35 @@ let lampPoolMesh;
 let propSpot = [-253,-414];
 let W = window.WORLD;
 const PLAY = W.meta.play, EXT = W.meta.ext;
+// ---------- real terrain (SRTM 90 m, see research/elevation.json) ----------
+// W.terrain.h holds elevations in metres relative to 235 m a.s.l., row-major north -> south, west -> east.
+const TERRAIN = W.terrain || null;
+let FOLLOW_TERRAIN = true;
+let _waterBodies = null;
+function terrainRaw(x,z){
+  const T=TERRAIN; if(!T) return 0;
+  let fx=(x-T.x0)/T.dx, fz=(z-T.z0)/T.dz;
+  fx=clamp(fx,0,T.nx-1.001); fz=clamp(fz,0,T.ny-1.001);
+  const i=Math.floor(fx), j=Math.floor(fz), tx=fx-i, tz=fz-j, h=T.h, n=T.nx;
+  const a=h[j*n+i], b=h[j*n+i+1], c=h[(j+1)*n+i], d=h[(j+1)*n+i+1];
+  return a*(1-tx)*(1-tz)+b*tx*(1-tz)+c*(1-tx)*tz+d*tx*tz;
+}
+function terrainElev(x,z){
+  const T=TERRAIN; if(!T) return 0;
+  let h=terrainRaw(x,z);
+  // The former Borovaya airfield sits on a graded, level strip (runway heading -0.35 rad).
+  const dx=x+1080, dz=z-420; const ca=0.93937, sa=-0.34290; // cos/sin of -0.35
+  const lx=ca*dx - sa*dz, lz=sa*dx + ca*dz;
+  const ex=Math.abs(lx)-112, ez=Math.abs(lz)-33;
+  if(ex<46 && ez<46){ const d=Math.hypot(Math.max(0,ex),Math.max(0,ez)); if(d<46){ const t=d/46, w=1-t*t*(3-2*t); h=lerp(h,T.airfieldLevel??h,w); } }
+  return h;
+}
+function getWaterBodies(){
+  if(_waterBodies) return _waterBodies;
+  _waterBodies=[];
+  for(const l of (W.land||[])) if(l.c==='water' && l.p && l.p.length>=3){ const c=centroid2(l.p); _waterBodies.push({p:l.p, y:terrainRaw(c[0],c[1])-0.45}); }
+  return _waterBodies;
+}
 const CHUNK = 380;
 const CHUNKS = new Map();
 const chunkMeshes = [];
@@ -26,7 +55,7 @@ function initRenderer(){
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fc3ea);
   scene.fog = new THREE.Fog(0xc2d6ea, 200, 1550);
-  camera = new THREE.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.12, 6500);
+  camera = new THREE.PerspectiveCamera(58, window.innerWidth/window.innerHeight, 0.25, 6500);
   camera.position.set(-430, 28, 10);
   scene.add(camera);
 
@@ -131,15 +160,29 @@ function batchAt(matName, x, z){
   let B=cell.get(matName); if(!B){ B={p:[],n:[],u:[]}; cell.set(matName,B); }
   return B;
 }
+// Vertical separation of overlapping ground layers above the terrain mesh. With a 0.25 m near plane
+// and layers 8-23 cm apart, roads/markings/land-use never z-fight with the terrain or each other
+// (the cause of the flickering seen on the main menu and when the map/pause modal blurred the scene).
+const GROUND_LIFT = {
+  forestMat:0.08, lawnMat:0.085, yardMat:0.075, grassMat:0.075, cemeteryMat:0.085, allotMat:0.08, fieldMat:0.075, scrubMat:0.08,
+  educationMat:0.10, retailGroundMat:0.10, industrialGroundMat:0.095, earthMat:0.095, plazaMat:0.19, parkingMat:0.14, soil:0.11, waterMat:0.08,
+  asphaltMat:0.20, curbMat:0.18, pavingMat:0.20, pavingDarkMat:0.205, cycleMat:0.205, pathMat:0.19, gravelMat:0.19, lotMat:0.20,
+  markingMat:0.24, markingYellow:0.24, lampGlow:0.26,
+  pitchGreen:0.19, pitchGrass:0.19, pitchRed:0.19, pitchClay:0.19, pitchSand:0.19, pitchBlue:0.19, pitchGrey:0.19, pitchMulti:0.19,
+  trackRed:0.19, playRed:0.19, playSand:0.19, playGreen:0.19, playBlue:0.19, playGrey:0.19, playMulti:0.19, dogParkMat:0.19
+};
 function addTriN(matName, a,b,c, ua,ub,uc, n, cx, cz){
   const B=batchAt(matName, cx??(a[0]+b[0]+c[0])/3, cz??(a[2]+b[2]+c[2])/3);
-  B.p.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2]);
+  const e=FOLLOW_TERRAIN ? terrainElev : null, lift=FOLLOW_TERRAIN ? (GROUND_LIFT[matName]||0) : 0;
+  B.p.push(a[0], a[1]+(e?e(a[0],a[2]):0)+lift, a[2], b[0], b[1]+(e?e(b[0],b[2]):0)+lift, b[2], c[0], c[1]+(e?e(c[0],c[2]):0)+lift, c[2]);
   B.n.push(n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2]);
   B.u.push(ua[0],ua[1], ub[0],ub[1], uc[0],uc[1]);
 }
 function addQuadN(matName, a,b,c,d, ua,ub,uc,ud, n, cx, cz){
   const B=batchAt(matName, cx??(a[0]+b[0]+c[0]+d[0])/4, cz??(a[2]+b[2]+c[2]+d[2])/4);
-  B.p.push(a[0],a[1],a[2], b[0],b[1],b[2], c[0],c[1],c[2], a[0],a[1],a[2], c[0],c[1],c[2], d[0],d[1],d[2]);
+  const e=FOLLOW_TERRAIN ? terrainElev : null, lift=FOLLOW_TERRAIN ? (GROUND_LIFT[matName]||0) : 0;
+  const ay=a[1]+(e?e(a[0],a[2]):0)+lift, by=b[1]+(e?e(b[0],b[2]):0)+lift, cy=c[1]+(e?e(c[0],c[2]):0)+lift, dy=d[1]+(e?e(d[0],d[2]):0)+lift;
+  B.p.push(a[0],ay,a[2], b[0],by,b[2], c[0],cy,c[2], a[0],ay,a[2], c[0],cy,c[2], d[0],dy,d[2]);
   B.n.push(n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2], n[0],n[1],n[2]);
   B.u.push(ua[0],ua[1], ub[0],ub[1], uc[0],uc[1], ua[0],ua[1], uc[0],uc[1], ud[0],ud[1]);
 }
@@ -181,13 +224,19 @@ function addPolygon(matName, pts, y, tile, cx=null, cz=null){
   try { faces = THREE.ShapeUtils.triangulateShape(contour, []); } catch(e){ faces=[]; }
   if(!faces || !faces.length){ faces=[]; for(let i=1;i<pts.length-1;i++) faces.push([0,i,i+1]); }
   const nx0 = cx ?? centroid2(pts)[0], nz0 = cz ?? centroid2(pts)[1];
-  for(const f of faces){
-    const A=pts[f[0]], B=pts[f[1]], C=pts[f[2]];
+  // Big land-use polygons are recursively split so that their surface follows the real terrain smoothly.
+  const emit=(A,B,C,depth)=>{
+    const ab=Math.hypot(A[0]-B[0],A[1]-B[1]), bc=Math.hypot(B[0]-C[0],B[1]-C[1]), ca=Math.hypot(C[0]-A[0],C[1]-A[1]);
+    if(FOLLOW_TERRAIN && depth<7 && Math.max(ab,bc,ca)>58){
+      const abm=[(A[0]+B[0])/2,(A[1]+B[1])/2], bcm=[(B[0]+C[0])/2,(B[1]+C[1])/2], cam=[(C[0]+A[0])/2,(C[1]+A[1])/2];
+      emit(A,abm,cam,depth+1); emit(abm,B,bcm,depth+1); emit(cam,bcm,C,depth+1); emit(abm,bcm,cam,depth+1); return;
+    }
     const cr=(B[1]-A[1])*(C[0]-A[0]) - (B[0]-A[0])*(C[1]-A[1]); // xz cross of AB x AC (y-component negated)
     let a=[A[0],y,A[1]], b=[B[0],y,B[1]], c=[C[0],y,C[1]];
     if(cr<0){ [b,c]=[c,b]; } // ensure normal up
     addTriN(matName, a,b,c, [a[0]/tile,a[2]/tile],[b[0]/tile,b[2]/tile],[c[0]/tile,c[2]/tile], [0,1,0], nx0, nz0);
-  }
+  };
+  for(const f of faces){ emit(pts[f[0]], pts[f[1]], pts[f[2]], 0); }
 }
 function centroid2(p){ let x=0,z=0; for(const q of p){x+=q[0];z+=q[1];} return [x/p.length,z/p.length]; }
 function signedArea2(p){ let s=0; for(let i=0;i<p.length;i++){ const a=p[i],b=p[(i+1)%p.length]; s+=a[0]*b[1]-b[0]*a[1]; } return s/2; }
@@ -204,6 +253,10 @@ function obb2D(p){
 
 // ---------- ribbons & markings ----------
 function addRibbon(matName, pts, width, y, tile=6, uStart=0){
+  if(FOLLOW_TERRAIN){ // densify long segments so roads, paths and curbs hug the terrain
+    const d=[]; for(let i=0;i<pts.length;i++){ const p=pts[i]; if(i===0){ d.push(p); continue; } const q=pts[i-1]; const len=Math.hypot(p[0]-q[0],p[1]-q[1]); const k=Math.ceil(len/36); for(let s=1;s<k;s++) d.push([q[0]+(p[0]-q[0])*s/k, q[1]+(p[1]-q[1])*s/k]); d.push(p); }
+    if(d.length>pts.length) pts=d;
+  }
   const n=pts.length; if(n<2) return;
   const L=[], R=[]; let dist=0; const cum=[0];
   for(let i=0;i<n;i++){
@@ -239,7 +292,9 @@ function offsetPolyline(pts, off){
   return out;
 }
 function addGroundStrip(matName, a, b, width, y){
-  const dx=b[0]-a[0], dz=b[1]-a[1], l=Math.hypot(dx,dz)||1; const rx=-dz/l*(width/2), rz=dx/l*(width/2);
+  const dx=b[0]-a[0], dz=b[1]-a[1], len=Math.hypot(dx,dz); if(len<1e-4) return;
+  if(FOLLOW_TERRAIN && len>38){ const n=Math.ceil(len/34); for(let k=0;k<n;k++){ const t0=k/n, t1=(k+1)/n; addGroundStrip(matName, [a[0]+dx*t0,a[1]+dz*t0], [a[0]+dx*t1,a[1]+dz*t1], width, y); } return; }
+  const l=len||1; const rx=-dz/l*(width/2), rz=dx/l*(width/2);
   addQuadAuto(matName, [a[0]+rx,y,a[1]+rz],[a[0]-rx,y,a[1]-rz],[b[0]-rx,y,b[1]-rz],[b[0]+rx,y,b[1]+rz], [0,0],[1,0],[1,1],[0,1]);
 }
 function addDashedLine(pts, width, dash, gap, y, matName='markingMat', start=0){
@@ -258,9 +313,32 @@ function addDashedLine(pts, width, dash, gap, y, matName='markingMat', start=0){
 function addSolidLine(pts, width, y, matName='markingMat'){ for(let i=1;i<pts.length;i++) addGroundStrip(matName, pts[i-1], pts[i], width, y); }
 
 // ---------- ground & land builders ----------
+function buildTerrainMesh(){
+  const T=TERRAIN;
+  if(!T){ addQuadAuto('groundMat', [-3600,0,-3600],[-3600,0,3600],[3600,0,3600],[3600,0,-3600], [-400,-400],[-400,400],[400,400],[400,-400], 0, 0); return; }
+  const sub=3, nx=(T.nx-1)*sub+1, nz=(T.ny-1)*sub+1, sx=T.dx/sub, sz=T.dz/sub;
+  const pos=new Float32Array(nx*nz*3), uv=new Float32Array(nx*nz*2); const waters=getWaterBodies();
+  for(let j=0;j<nz;j++){
+    const z=T.z0+j*sz;
+    for(let i=0;i<nx;i++){
+      const x=T.x0+i*sx; let y=terrainElev(x,z);
+      for(const w of waters){ if(x>w.p[0][0]-80 && pointInPolyFast(x,z,w.p)){ y=Math.min(y, w.y-1.1); break; } }
+      const k=(j*nx+i)*3; pos[k]=x; pos[k+1]=y; pos[k+2]=z;
+      const u=(j*nx+i)*2; uv[u]=x/10; uv[u+1]=z/10;
+    }
+  }
+  const idx=new Uint32Array((nx-1)*(nz-1)*6); let ii=0;
+  for(let j=0;j<nz-1;j++) for(let i=0;i<nx-1;i++){
+    const a=j*nx+i, b=(j+1)*nx+i, c=j*nx+i+1, d=(j+1)*nx+i+1;
+    idx[ii++]=a; idx[ii++]=b; idx[ii++]=c; idx[ii++]=b; idx[ii++]=d; idx[ii++]=c;
+  }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos,3)); g.setAttribute('uv', new THREE.BufferAttribute(uv,2)); g.setIndex(new THREE.BufferAttribute(idx,1)); g.computeVertexNormals(); g.computeBoundingSphere();
+  const mesh=new THREE.Mesh(g, MATS.groundMat); mesh.receiveShadow=true; mesh.name='terrain_mesh'; mesh.matrixAutoUpdate=false; mesh.updateMatrix(); scene.add(mesh);
+  window.__terrainMesh=mesh;
+}
 function buildGroundAndLand(){
-  // huge base ground
-  addQuadAuto('groundMat', [-3600,0,-3600],[-3600,0,3600],[3600,0,3600],[3600,0,-3600], [-400,-400],[-400,400],[400,400],[400,-400], 0, 0);
+  // real DEM terrain mesh (SRTM 90 m, 3x3 subdivisions, lake basins carved under water polygons)
+  buildTerrainMesh();
   for(const l of W.land){
     const p=l.p; if(!p||p.length<3) continue;
     let mat='yardMat', tile=8, y=0.012;
@@ -287,6 +365,12 @@ function buildGroundAndLand(){
       case 'sports_centre': case 'stadium': mat='pitchGreen'; tile=6; y=0.036; break;
       default: continue;
     }
+    if(l.c==='water'){
+      // lakes and ponds keep a flat water table at their real local level (not draped over slopes)
+      const c=centroid2(p), wy=terrainRaw(c[0],c[1])-0.45;
+      FOLLOW_TERRAIN=false; addPolygon('waterMat', p, wy+0.03, tile, l._cx??undefined, l._cz??undefined); FOLLOW_TERRAIN=true;
+      continue;
+    }
     addPolygon(mat, p, y, tile, l._cx??undefined, l._cz??undefined);
     if(l.c==='pitch'||l.c==='track'||l.c==='playground'||l.c==='dog_park') landFeatures(l, y);
   }
@@ -296,7 +380,7 @@ function buildGroundAndLand(){
   for(const ww of W.waterways){ const w = ww.c==='stream'?3.2:ww.c==='canal'?4.2:1.4; addRibbon('waterMat', ww.p, w, 0.025, 6); }
   // pitch markings
   for(const l of W.land){ if(l.c==='pitch') addPitchMarkings(l); }
-  // cemetery gravestones
+  // cemetery gravestones (built via addBox -> follow terrain automatically)
   buildCemeteryStones();
 }
 function pitchMatFor(l){
@@ -505,7 +589,7 @@ function buildLampPools(lamps){
   const mat=MATS.lampGlow; mat.depthWrite=false; mat.fog=true;
   lampPoolMesh=new THREE.InstancedMesh(geo, mat, lamps.length);
   const m=new THREE.Matrix4(), q=new THREE.Quaternion(), p=new THREE.Vector3(), s=new THREE.Vector3();
-  lamps.forEach((l,i)=>{ p.set(l[0], 0.071, l[1]); s.set(15,1,15); q.identity(); m.compose(p,q,s); lampPoolMesh.setMatrixAt(i,m); });
+  lamps.forEach((l,i)=>{ p.set(l[0], terrainElev(l[0],l[1])+0.071+(GROUND_LIFT.lampGlow||0), l[1]); s.set(15,1,15); q.identity(); m.compose(p,q,s); lampPoolMesh.setMatrixAt(i,m); });
   lampPoolMesh.instanceMatrix.needsUpdate=true; lampPoolMesh.renderOrder=3; lampPoolMesh.frustumCulled=false; scene.add(lampPoolMesh);
   window.__lampCount = lamps.length; window.__lampPositions = lamps;
 }

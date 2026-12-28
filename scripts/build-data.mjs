@@ -181,6 +181,20 @@ for(const b of rawB){
   const rec={id,b:Number(b.id)||0,p:pts,c:[r1(c[0]),r1(c[1])],a:Math.round(ar),k:kind,t:theme,f:floors,fh:floorH,h:r1(h),base,accent:accent?1:0,roof,rc:roofColor,street,house,addr,n:name,s:Number(t['addr:street']?1:0),hm:privateSector?1:0,bb:bb.map(r1)};
   // name:ru if available
   if(t['name:ru']) rec.n=t['name:ru'];
+  // --- photo-verified colour overrides (Wikimedia Commons 2025-2026, Yandex Maps) ---
+  if(kind==='apartment' && /Небесная/.test(street) && house==='1/2'){
+    // «Дом с градусником» (Commons 16-17): white/grey panels with bright lime-green stripes, dark ground floor
+    rec.t='white_lime'; rec.base='dark'; rec.accent=1;
+  }
+  if(kind==='commercial' && /Леонардо/.test(street) && house==='3'){
+    // гипермаркет «Соседи» (Commons 18-25): white lattice facade with green inserts, not a dark glass box
+    rec.t='retail_sosedi';
+  }
+  if(kind==='retail' && /Соседи/i.test(rec.n)) rec.t='retail_sosedi';
+  if(kind==='sports' && Math.hypot(rec.c[0]-198,rec.c[1]-313)<40){
+    // «Спортивный центр Новой Боровой» (Commons 34): saturated blue volume with orange side
+    rec.t='sport_blue';
+  }
   buildings.push(rec);
 }
 // building spatial index
@@ -530,7 +544,7 @@ const lm=(id,name,cat,sub,x,z,addr,desc,extra={})=>({id,name,cat,sub,x:r1(x),z:r
 const landmarks=[
  lm('main_square','Главная площадь Новой Боровой','landmark','square',-367,-28,'Новая Боровая, Центральная площадь','Сердце района: отсюда начинается пешеходный бульвар и АРТ-квартал.'),
  lm('kostel','Костёл Святого Франциска Ассизского','landmark','church_catholic',86,110,'Авиационная ул., 4','Католический храм и монастырь капуцинов. Белые стены, красно-кирпичные обрамления и высокая колокольня.'),
- lm('orthodox','Церковь Благовещения Пресвятой Богородицы','landmark','church_orthodox',...proj(27.676573,53.953111),'ул. Лопатина, 17','Православный храм с золотыми куполами в Кедровом квартале.'),
+ lm('orthodox','Церковь Благовещения Пресвятой Богородицы','landmark','church_orthodox',...proj(27.676573,53.953111),'ул. Лопатина, 17','Домовый храм Благовещения Пресвятой Богородицы на первом этаже 23-этажного дома (ул. Лопатина, 17): белые рамы, вывеска прихода, икона в окне и пандус. Подтверждено фото Минской епархии (pravminsk.by).'),
  lm('memorial','Братская могила и мемориал','landmark','memorial',-103,-731,'северная окраина Копище','Мемориал жертвам расстрелов 1941–1943 годов: более 30 тысяч советских военнопленных, партизан и мирных жителей.'),
  lm('fountain','Фонтан в Кедровом квартале','landmark','fountain',...proj(27.665904,53.953871),'Центральная площадь, Кедровый квартал','Городской фонтан на площади у Кедрового квартала.'),
  lm('vitruvian','Мурал «Витрувианский человек»','landmark','mural',...proj(27.667582,53.952529),'ул. Леонардо да Винчи, 1','Один из знаменитых муралов Новой Боровой.'),
@@ -541,7 +555,7 @@ const landmarks=[
  lm('lake','Копыщанское озеро','landmark','lake',lakeSpot[0],lakeSpot[1],'Копыщанское лесничество','Лесное озеро на востоке Копище — место тихих прогулок.'),
  lm('school1','Средняя школа №1','landmark','school',267,342,'Авиационная ул., 2','Первая средняя школа деревни Копище.'),
  lm('private_sector','Старое Копище: частный сектор','landmark','village',494,-938,'улицы Лесная, Криничная, Южная','Северная часть Копища: десятки частных домов с садами, огородами, теплицами и хозяйственными постройками. Здесь деревня сохранила деревенский уклад рядом с высотками Новой Боровой.'),
- lm('lopatina','Улица Лопатина','landmark','street',738,-160,'ул. Лопатина','Одна из старейших улиц Копища: тянется от Новой Боровой мимо церкви Благовещения и частных домов на юго-восток.'),
+ lm('lopatina','Улица Лопатина','landmark','street',738,-160,'ул. Лопатина','Одна из старейших улиц Копища: тянется от Новой Боровой мимо домового храма Благовещения (дом №17) и частных домов на юго-восток.'),
  lm('airfield','Бывший аэродром Боровая','landmark','airfield',-1080,420,'западная окраина Копище, у лесопарка','В 1934 году здесь был основан аэроклуб ДОСААФ: все желающие могли прыгнуть с парашютом и полетать на самолётах. Позже на аэродроме открылся первый в Беларуси Музей авиационной техники (сейчас он находится в Липках). Сегодня это место вновь провожает в небо — уже в 13-й миссии игры.'),
 ];
 // normalize landmarks: push out of buildings if needed
@@ -769,10 +783,28 @@ for(const b of buildings){
  yards.push({x:r1(o.x),z:r1(o.z),a:+o.a.toFixed(3),hw:r1(hw),hd:r1(hd),fc,gate,beds,bid:b.id});
 }
 
+// ---------- real terrain (SRTM 90 m via OpenTopoData, see research/elevation.json) ----------
+// Absolute elevations are converted to metres relative to DATUM (235 m a.s.l., ~Main Square) and
+// stored north -> south / west -> east in the same local projection as all world geometry.
+const DATUM=235;
+const elevFile='research/elevation.json';
+let terrain=null;
+if(fs.existsSync(elevFile)){
+ const E=JSON.parse(fs.readFileSync(elevFile,'utf8'));
+ const b=E.bounds, x0=(b.west-LON0)*MLON, x1=(b.east-LON0)*MLON, zN=-(b.north-LAT0)*MLAT, zS=-(b.south-LAT0)*MLAT;
+ const h=[]; let tmin=1e9, tmax=-1e9;
+ for(let j=0;j<E.ny;j++){ const src=E.elevation[E.ny-1-j]; for(let i=0;i<E.nx;i++){ const v=Math.round((src[i]-DATUM)*10)/10; h.push(v); if(v<tmin)tmin=v; if(v>tmax)tmax=v; } }
+ const at=(x,z)=>{ const fi=(x-x0)/((x1-x0)/(E.nx-1)), fj=(z-zN)/((zS-zN)/(E.ny-1)); const i=clamp(Math.floor(fi),0,E.nx-2), j=clamp(Math.floor(fj),0,E.ny-2), tx=fi-i, tz=fj-j, n=E.nx; return h[j*n+i]*(1-tx)*(1-tz)+h[j*n+i+1]*tx*(1-tz)+h[(j+1)*n+i]*(1-tx)*tz+h[(j+1)*n+i+1]*tx*tz; };
+ const airfieldLevel=r1(at(-1080,420));
+ terrain={x0:r1(x0),z0:r1(zN),dx:+((x1-x0)/(E.nx-1)).toFixed(3),dz:+((zS-zN)/(E.ny-1)).toFixed(3),nx:E.nx,ny:E.ny,datum:DATUM,min:r1(tmin),max:r1(tmax),airfieldLevel,source:E.source,url:E.url,fetched:E.fetched,h};
+ console.log('terrain',E.source,'range',tmin.toFixed(1),'..',tmax.toFixed(1),'m rel',DATUM,'airfield',airfieldLevel);
+} else console.warn('WARNING: research/elevation.json not found — terrain will be flat');
+
 const out={
  meta:{lat0:LAT0,lon0:LON0,mlat:MLAT,mlon:+MLON.toFixed(2),generated:new Date().toISOString(),play:PLAY,ext:EXT,
   counts:{buildings:buildings.length,roads:roads.length,land:land.length,pois:allPois.length,trees:trees.length,crossings:crossings.length,waterways:waterways.length,parkings:parkings.length,streets:streets.length},
-  note:'Reconstruction from OpenStreetMap (ODbL 1.0), Yandex Maps, newbor.by. 1 unit = 1 metre.'},
+  note:'Reconstruction from OpenStreetMap (ODbL 1.0), Yandex Maps, newbor.by. 1 unit = 1 metre. Terrain: SRTM 90 m via OpenTopoData.'},
+ terrain,
  buildings,roads,streets,land,waterways,parkings,pois:allPois,collectibles,quarters,trees,crossings,yards
 };
 fs.mkdirSync('src',{recursive:true});

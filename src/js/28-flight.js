@@ -19,7 +19,7 @@ function startFlight(){
   if(flight.active) return; const A=airfieldInfo; const dirx=Math.cos(A.angle), dirz=-Math.sin(A.angle);
   flight.active=true; flight.phase='plane'; flight.x=A.x-dirx*70; flight.z=A.z-dirz*70; flight.y=0.6; flight.angle=A.angle; flight.speed=26; flight.bank=0; flight.pitch=0; flight.climb=0; flight.time=0; flight.planeT=0;
   player.inFlight=true; player.inCar=false; player.y=0; player.vx=0; player.vz=0; playerRoot.visible=false; if(flight.chuteGroup) flight.chuteGroup.visible=false;
-  flight.planeGroup.visible=true; flight.planeGroup.position.set(flight.x,flight.y,flight.z); flight.planeGroup.rotation.set(0,flight.angle,0);
+  flight.planeGroup.visible=true; flight.planeGroup.position.set(flight.x,terrainElev(flight.x,flight.z)+flight.y,flight.z); flight.planeGroup.rotation.set(0,flight.angle,0);
   cam.targetDist=20; cam.curDist=22; cam.pitch=0.15; cam.yaw=-flight.angle-Math.PI/2; input.keys=Object.create(null); input.stickX=0; input.stickY=0;
   const sp=$('speedo'); if(sp) sp.classList.add('hidden'); const fh=$('flight-hud'); if(fh) fh.classList.remove('hidden'); hidePrompts(); lastPromptKey='';
   const mo=$('mission-objective'); if(mo) mo.textContent='Облетите Копище и прыгните с парашютом (Space / E)';
@@ -27,11 +27,12 @@ function startFlight(){
 }
 function updateFlightCamera(dt){
   let tx,ty,tz,dist;
-  if(flight.phase==='plane'){ tx=flight.x; ty=flight.y+1.5; tz=flight.z; dist=20; const targetYaw=-flight.angle-Math.PI/2; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*7)); cam.pitch=lerp(cam.pitch,0.16,1-Math.exp(-dt*3)); cam.targetDist=lerp(cam.targetDist,dist,1-Math.exp(-dt*3)); }
-  else { tx=flight.x; ty=flight.y+2.0; tz=flight.z; cam.targetDist=clamp(cam.targetDist,6,16); cam.targetDist=lerp(cam.targetDist,11.2,1-Math.exp(-dt*2.4)); cam.pitch=clamp(cam.pitch,-0.15,0.9); cam.pitch=lerp(cam.pitch,0.16,1-Math.exp(-dt*1.3)); }
+  const fgy=terrainElev(flight.x,flight.z);
+  if(flight.phase==='plane'){ tx=flight.x; ty=fgy+flight.y+1.5; tz=flight.z; dist=20; const targetYaw=-flight.angle-Math.PI/2; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*7)); cam.pitch=lerp(cam.pitch,0.16,1-Math.exp(-dt*3)); cam.targetDist=lerp(cam.targetDist,dist,1-Math.exp(-dt*3)); }
+  else { tx=flight.x; ty=fgy+flight.y+2.0; tz=flight.z; cam.targetDist=clamp(cam.targetDist,6,16); cam.targetDist=lerp(cam.targetDist,11.2,1-Math.exp(-dt*2.4)); cam.pitch=clamp(cam.pitch,-0.15,0.9); cam.pitch=lerp(cam.pitch,0.16,1-Math.exp(-dt*1.3)); }
   cam.curDist=lerp(cam.curDist,cam.targetDist,1-Math.exp(-dt*5));
   const cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch); const ox=Math.sin(cam.yaw)*cp, oy=sp, oz=Math.cos(cam.yaw)*cp; const d=cam.curDist;
-  const px=tx+ox*d, py=Math.max(0.6,tx===tx?ty+oy*d+0.3:0.6), pz=tz+oz*d; const k=1-Math.exp(-dt*10);
+  const px=tx+ox*d, pz=tz+oz*d, py=Math.max(terrainElev(px,pz)+0.6,ty+oy*d+0.3); const k=1-Math.exp(-dt*10);
   camera.position.x=lerp(camera.position.x,px,k); camera.position.y=lerp(camera.position.y,py,k); camera.position.z=lerp(camera.position.z,pz,k);
   cam.look.x=lerp(cam.look.x,tx,1-Math.exp(-dt*16)); cam.look.y=lerp(cam.look.y,ty,1-Math.exp(-dt*16)); cam.look.z=lerp(cam.look.z,tz,1-Math.exp(-dt*16));
   camera.lookAt(cam.look); skyMesh.position.copy(camera.position);
@@ -65,7 +66,7 @@ function updateFlight(dt){
     const targetSpeed=clamp(39+climbIn*9,28,50); flight.speed=lerp(flight.speed,targetSpeed,1-Math.exp(-dt*0.9));
     const targetAlt=clamp(106+climbIn*44,38,168); if(flight.time<6) flight.climb=clamp((targetAlt-flight.y)*0.45+4,2.5,10.5); else flight.climb=clamp((targetAlt-flight.y)*0.32,-7,7.5); flight.y=Math.max(1.2,flight.y+flight.climb*dt);
     flight.x+=Math.cos(flight.angle)*flight.speed*dt; flight.z-=Math.sin(flight.angle)*flight.speed*dt; if(flight.x<-1720)flight.x=-1720; if(flight.x>1740)flight.x=1740; if(flight.z<-1310)flight.z=-1310; if(flight.z>1310)flight.z=1310;
-    flight.planeGroup.position.set(flight.x,flight.y,flight.z); flight.planeGroup.rotation.set(0.04*flight.climb*0.1,flight.angle,flight.bank); if(flight.prop) flight.prop.rotation.x+=dt*42;
+    flight.planeGroup.position.set(flight.x,terrainElev(flight.x,flight.z)+flight.y,flight.z); flight.planeGroup.rotation.set(0.04*flight.climb*0.1,flight.angle,flight.bank); if(flight.prop) flight.prop.rotation.x+=dt*42;
     if(input.pressed.Space||input.pressed.KeyE) jumpFromPlane();
   } else {
     // parachute descent
@@ -77,9 +78,9 @@ function updateFlight(dt){
     flight.x+=flight.vx*dt; flight.z+=flight.vz*dt; flight.y+=flight.vy*dt; flight.x=clamp(flight.x,PLAY.minX+6,PLAY.maxX-6); flight.z=clamp(flight.z,PLAY.minZ+6,PLAY.maxZ-6);
     if(flight.y<5){ const t={x:flight.x,z:flight.z}; if(resolveCircle(t,0.5)){ flight.x=t.x; flight.z=t.z; } }
     const vh=Math.hypot(flight.vx,flight.vz); const face=vh>0.4?Math.atan2(flight.vx,flight.vz):cam.yaw+Math.PI;
-    playerRoot.position.set(flight.x,flight.y,flight.z); playerRoot.rotation.set(0.1,face,0); playerRoot.visible=true;
+    const chuteGy=terrainElev(flight.x,flight.z); playerRoot.position.set(flight.x,chuteGy+flight.y,flight.z); playerRoot.rotation.set(0.1,face,0); playerRoot.visible=true;
     const P=playerParts; P.armL.rotation.x=-2.55+0.08*Math.sin(flight.time*2); P.armR.rotation.x=-2.55-0.08*Math.sin(flight.time*2); P.armL.rotation.z=0.35; P.armR.rotation.z=-0.35; P.legL.rotation.x=0.18; P.legR.rotation.x=-0.12;
-    if(flight.chuteGroup){ flight.chuteGroup.visible=true; flight.chuteGroup.position.set(flight.x,flight.y,flight.z); flight.chuteGroup.rotation.y=face; flight.chuteGroup.rotation.z=clamp(-flight.vx*0.035,-0.25,0.25); flight.chuteGroup.rotation.x=clamp(flight.vz*0.03,-0.22,0.22); }
+    if(flight.chuteGroup){ flight.chuteGroup.visible=true; flight.chuteGroup.position.set(flight.x,chuteGy+flight.y,flight.z); flight.chuteGroup.rotation.y=face; flight.chuteGroup.rotation.z=clamp(-flight.vx*0.035,-0.25,0.25); flight.chuteGroup.rotation.x=clamp(flight.vz*0.03,-0.22,0.22); }
     if(flight.y<=0.08) landParachute();
   }
   updateFlightHUD();

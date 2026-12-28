@@ -168,8 +168,8 @@ function buildOneBuilding(b){
     const spec=STYLE_SPECS[theme]||{}; const doorMat=spec.door==='#22262b'||spec.pat==='wood'||hashStr('d'+b.id)%2 ? (hashStr('dd'+b.id)%3===0?'doorRed':'doorWood') : 'doorDark';
     addBuildingDoor(b, pts, ob, doorMat);
   }
-  // balconies
-  if(panel && b.accent && b.f>=5 && b.k==='apartment') addBalconies(b, pts, fh, ob);
+  // balconies (the Lopatina 17 facade is kept clean: its ground floor hosts the house church entrance, icon and sign)
+  if(panel && b.accent && b.f>=5 && b.k==='apartment' && !(b.addr||'').includes('Лопатина, 17')) addBalconies(b, pts, fh, ob);
 }
 function addBalconies(b, pts, fh, ob){
   const n=pts.length; const sides=[]; let cum=0;
@@ -221,7 +221,7 @@ function buildSigns(){
     const tex=makeSignTexture(nm,p.cat,palette[p.cat]||['#1d2530','#fff','•']);
     const mat=new THREE.MeshBasicMaterial({map:tex, toneMapped:false, fog:true}); mat.name='sign_'+p.id;
     const geo=new THREE.PlaneGeometry(sw,sh);
-    const mesh=new THREE.Mesh(geo,mat); mesh.position.set(qx,y,qz); mesh.rotation.y=Math.atan2(nx,nz); mesh.matrixAutoUpdate=false; mesh.updateMatrix(); mesh.renderOrder=2;
+    const mesh=new THREE.Mesh(geo,mat); mesh.position.set(qx,terrainElev(qx,qz)+y,qz); mesh.rotation.y=Math.atan2(nx,nz); mesh.matrixAutoUpdate=false; mesh.updateMatrix(); mesh.renderOrder=2;
     scene.add(mesh); signMeshes.push(mesh);
     perB[b.id]=(perB[b.id]||0)+1; count++;
   }
@@ -303,21 +303,21 @@ function buildTrees(){
   const dummy=new THREE.Object3D();
   const hash=hashStr;
   // trunks + deciduous
-  dec.forEach((ti,di)=>{ const [x,z,type,sc]=list[ti]; const hsh=hash('t'+ti); const isBlossom=type==='blossom';
+  dec.forEach((ti,di)=>{ const [x,z,type,sc]=list[ti]; const hsh=hash('t'+ti); const isBlossom=type==='blossom'; const gy=terrainElev(x,z);
     const H=(isBlossom?4.6:5.4)*sc; const yaw=(hsh%360)*DEG;
-    dummy.position.set(x,0,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(0.95*sc,H*0.62,0.95*sc); dummy.updateMatrix(); trunks.setMatrixAt(ti,dummy.matrix);
+    dummy.position.set(x,gy,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(0.95*sc,H*0.62,0.95*sc); dummy.updateMatrix(); trunks.setMatrixAt(ti,dummy.matrix);
     // canopy blobs
     const centers=[[0,H*0.78,0, 1.95*sc, 1.55*sc, 1.9*sc],[0.95*sc,H*0.66,0.35*sc, 1.35*sc,1.15*sc,1.35*sc],[-0.85*sc,H*0.7,-0.45*sc, 1.4*sc,1.2*sc,1.4*sc]];
-    for(let l=0;l<3;l++){ const [ox,oy,oz,sx,sy,sz]=centers[l]; const a=yaw+l*1.7; dummy.position.set(x+ox*Math.cos(yaw)-oz*Math.sin(yaw),oy,z+ox*Math.sin(yaw)+oz*Math.cos(yaw)); dummy.rotation.set(0.2*l,a,0.15*l); dummy.scale.set(sx,sy,sz); dummy.updateMatrix(); decLayers[l].setMatrixAt(di,dummy.matrix); }
+    for(let l=0;l<3;l++){ const [ox,oy,oz,sx,sy,sz]=centers[l]; const a=yaw+l*1.7; dummy.position.set(x+ox*Math.cos(yaw)-oz*Math.sin(yaw),gy+oy,z+ox*Math.sin(yaw)+oz*Math.cos(yaw)); dummy.rotation.set(0.2*l,a,0.15*l); dummy.scale.set(sx,sy,sz); dummy.updateMatrix(); decLayers[l].setMatrixAt(di,dummy.matrix); }
     // snow cap blob on top
-    dummy.position.set(x,H*0.9,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(1.45*sc,0.5*sc,1.45*sc); dummy.updateMatrix(); snowDec.setMatrixAt(di,dummy.matrix);
+    dummy.position.set(x,gy+H*0.9,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(1.45*sc,0.5*sc,1.45*sc); dummy.updateMatrix(); snowDec.setMatrixAt(di,dummy.matrix);
   });
   // conifers
-  con.forEach((ti,ci)=>{ const [x,z,type,sc]=list[ti]; const hsh=hash('c'+ti); const H=7.4*sc; const yaw=(hsh%360)*DEG;
-    dummy.position.set(x,0,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(0.9*sc,H*0.55,0.9*sc); dummy.updateMatrix(); trunks.setMatrixAt(ti,dummy.matrix);
-    dummy.position.set(x,H*0.24,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(2.25*sc,H*0.52,2.25*sc); dummy.updateMatrix(); conLayers[0].setMatrixAt(ci,dummy.matrix);
-    dummy.position.set(x,H*0.48,z); dummy.rotation.set(0,yaw+0.6,0); dummy.scale.set(1.55*sc,H*0.5,1.55*sc); dummy.updateMatrix(); conLayers[1].setMatrixAt(ci,dummy.matrix);
-    dummy.position.set(x,H*0.58,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(1.25*sc,H*0.46,1.25*sc); dummy.updateMatrix(); snowCon.setMatrixAt(ci,dummy.matrix);
+  con.forEach((ti,ci)=>{ const [x,z,type,sc]=list[ti]; const hsh=hash('c'+ti); const H=7.4*sc; const yaw=(hsh%360)*DEG; const gy=terrainElev(x,z);
+    dummy.position.set(x,gy,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(0.9*sc,H*0.55,0.9*sc); dummy.updateMatrix(); trunks.setMatrixAt(ti,dummy.matrix);
+    dummy.position.set(x,gy+H*0.24,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(2.25*sc,H*0.52,2.25*sc); dummy.updateMatrix(); conLayers[0].setMatrixAt(ci,dummy.matrix);
+    dummy.position.set(x,gy+H*0.48,z); dummy.rotation.set(0,yaw+0.6,0); dummy.scale.set(1.55*sc,H*0.5,1.55*sc); dummy.updateMatrix(); conLayers[1].setMatrixAt(ci,dummy.matrix);
+    dummy.position.set(x,gy+H*0.58,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(1.25*sc,H*0.46,1.25*sc); dummy.updateMatrix(); snowCon.setMatrixAt(ci,dummy.matrix);
   });
   trunks.instanceMatrix.needsUpdate=true; decLayers.forEach(m=>m.instanceMatrix.needsUpdate=true); conLayers.forEach(m=>m.instanceMatrix.needsUpdate=true);
   for(const m of [trunks,...decLayers,...conLayers,snowDec,snowCon]){ m.frustumCulled=false; scene.add(m); }
@@ -363,71 +363,156 @@ function crossMesh(mat, h=1.8, scale=1){
   const g=new THREE.Group(); g.add(L_box(0.11*scale,h,0.11*scale,mat,0,h/2,0,0,false)); g.add(L_box(h*0.48*scale,0.1*scale,0.11*scale,mat,0,h*0.66,0,0,false)); return g;
 }
 function buildKostel(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); G.rotation.y=0.32; scene.add(G);
-  const white=MATS.churchWhite, brick=MATS.churchBrick, roof=MATS.churchRoof, gold=MATS.gold, glassW=new THREE.MeshStandardMaterial({color:'#e8bf78',emissive:'#ffbe66',emissiveIntensity:0.35,roughness:.4});
-  // nave
-  G.add(L_box(8.2,9.2,17,white,0,4.6,-1.6));
-  const naveRoof=makeGableRoofGroup(8.9,17.8,3.8,roof,white); naveRoof.position.set(0,9.2,-1.6); G.add(naveRoof);
-  // brick cornice & corner trim
-  G.add(L_box(8.45,0.45,17.25,brick,0,9.05,-1.6)); G.add(L_box(8.45,0.35,17.25,brick,0,0.2,-1.6));
-  // aisles
-  for(const sx of [-1,1]){
-    G.add(L_box(2.9,6.1,11.5,white,sx*5.4,3.05,-2.0));
-    const lean=L_box(3.3,0.26,12.0,roof,sx*5.75,6.72,-2.0); lean.rotation.z=-sx*0.42; G.add(lean);
-    G.add(L_box(0.5,0.35,11.7,brick,sx*6.85,5.75,-2.0));
-    // arched windows (warm glow)
-    for(let k=-1;k<=1;k++) G.add(L_box(0.12,2.6,1.1,glassW,sx*6.88,3.8,-2.0+k*3.3));
+  // Massing follows the real church of St. Francis of Assisi (photo: research/photos/kostel.jpg, Yandex Maps):
+  // white walls with red-brick trim, gabled nave with a rose window facing the avenue, a tall square
+  // bell tower with belfry openings and a pyramidal roof at the right of the facade, and a low monastery wing on the left.
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); G.rotation.y=0.32; scene.add(G);
+  const white=MATS.churchWhite, brick=MATS.churchBrick, roof=MATS.churchRoof, gold=MATS.gold, wood=MATS.woodDark, stone=MATS.fountainStone;
+  const glassW=new THREE.MeshStandardMaterial({color:'#e8bf78',emissive:'#ffbe66',emissiveIntensity:0.32,roughness:.4});
+  const darkGlass=new THREE.MeshStandardMaterial({color:'#202a34',roughness:.45,metalness:.1});
+  // --- main nave ---
+  const nx=-0.6, nz=-1.0, nw=9.4, nd=16.6, nh=10.2;
+  G.add(L_box(nw,nh,nd,white,nx,nh/2,nz));
+  const naveRoof=makeGableRoofGroup(nw+0.9,nd+0.9,4.1,roof,white); naveRoof.position.set(nx,nh,nz); G.add(naveRoof);
+  // brick cornices, corner pilasters and eaves trim
+  for(const yy of [nh-0.28, 0.25]) G.add(L_box(nw+0.14,0.36,nd+0.14,brick,nx,yy,nz));
+  for(const sx of [-1,1]) for(const sz of [-1,1]) G.add(L_box(0.42,nh,0.42,brick,nx+sx*(nw/2-0.08),nh/2,nz+sz*(nd/2-0.08)));
+  // front gable brick raking cornices
+  const gAng=Math.atan2(4.1,(nw+0.9)/2), gSw=Math.hypot((nw+0.9)/2+0.45,4.1);
+  for(const sx of [-1,1]){ const r=L_box(gSw,0.32,0.5,brick,nx+sx*((nw+0.9)/4+0.02),nh+4.1/2+0.05,nz+(nd+0.9)/2+0.02); r.rotation.z=sx>0?-gAng:gAng; G.add(r); }
+  const fz=nz+nd/2+0.02; // front facade plane (≈ +7.3)
+  // rose window on the gable
+  const rose=new THREE.Mesh(new THREE.CircleGeometry(1.28,28),glassW); rose.position.set(nx,nh+1.65,fz+0.14); G.add(rose);
+  const roseRing=new THREE.Mesh(new THREE.TorusGeometry(1.46,0.2,8,28),brick); roseRing.position.set(nx,nh+1.65,fz+0.19); G.add(roseRing);
+  for(let k=0;k<8;k++){ const a=k*Math.PI/4; const spoke=L_box(0.1,2.55,0.08,brick,nx,nh+1.65,fz+0.18); spoke.rotation.z=a; G.add(spoke); }
+  // statue niche + cross on the gable apex
+  G.add(L_box(1.15,2.0,0.3,white,nx,nh+4.0,fz+0.04,0,false)); G.add(L_box(1.35,0.22,0.36,brick,nx,nh+3.08,fz+0.06,0,false)); G.add(L_box(0.72,1.25,0.34,MATS.archLight||white,nx,nh+4.0,fz+0.13,0,false));
+  const crTop=crossMesh(gold,1.5,0.9); crTop.position.set(nx,nh+4.9,fz-0.2); G.add(crTop);
+  // main portal with brick archivolt and steps
+  G.add(L_box(3.5,4.7,0.34,brick,nx,2.45,fz+0.06,0,false)); G.add(L_box(2.5,3.8,0.24,wood,nx,1.9,fz+0.14,0,false));
+  G.add(L_box(2.9,0.5,0.42,stone,nx,4.35,fz+0.12,0,false)); G.add(L_box(4.6,0.22,1.9,stone,nx,0.11,fz+1.0,0,false)); G.add(L_box(5.4,0.2,2.6,stone,nx,0.05,fz+1.35,0,false));
+  // tall gothic windows on nave sides with brick frames
+  for(const sx of [-1,1]) for(const zz of [-6.2,-2.4,1.4]){ const x=nx+sx*(nw/2+0.035); G.add(L_box(0.12,3.7,1.2,glassW,x,6.4,zz,0,false)); G.add(L_box(0.2,0.3,1.6,brick,x,8.35,zz,0,false)); G.add(L_box(0.2,4.3,0.3,brick,x,6.4,zz-0.72,0,false)); G.add(L_box(0.2,4.3,0.3,brick,x,6.4,zz+0.72,0,false)); }
+  // --- lower side aisles ---
+  for(const sx of [-1,1]){ const ax=nx+sx*6.35, az=-2.2, aw=3.1, ad=11.0, ah=6.0;
+    G.add(L_box(aw,ah,ad,white,ax,ah/2,az)); const lean=L_box(aw+0.75,0.26,ad+0.5,roof,ax+sx*0.18,ah+0.55,az); lean.rotation.z=-sx*0.34; G.add(lean);
+    G.add(L_box(0.42,0.32,ad+0.2,brick,ax+sx*(aw/2-0.05),ah-0.35,az)); for(const zz of [-5.8,-2.6,0.6,3.2]){ G.add(L_box(0.1,2.3,0.95,glassW,ax+sx*(aw/2+0.04),3.55,zz,0,false)); G.add(L_box(0.16,0.24,1.25,brick,ax+sx*(aw/2+0.05),4.82,zz,0,false)); }
   }
-  // nave side windows & brick frames
-  for(const sx of [-1,1]) for(let k=-1;k<=1;k++){ if(sx>0 && Math.abs(k)===0) continue; G.add(L_box(0.1,3.6,1.25,glassW,sx*4.12,6.2,-2.0+k*4.0)); G.add(L_box(0.16,0.3,1.7,brick,sx*4.13,8.2,-2.0+k*4.0)); G.add(L_box(0.16,4.2,0.32,brick,sx*4.13,6.2,-2.0+k*4.0-0.8)); G.add(L_box(0.16,4.2,0.32,brick,sx*4.13,6.2,-2.0+k*4.0+0.8)); }
-  // front tower
-  const tz=9.3; G.add(L_box(5.4,23.0,5.7,white,0,11.5,tz));
-  for(const yy of [4.2,9.8,14.6,21.4]) G.add(L_box(5.62,0.55,5.92,brick,0,yy,tz));
-  for(const sx of [-1,1]) for(const sz of [-1,1]) G.add(L_box(0.55,23,0.55,brick,sx*2.56,11.5,tz+sz*2.72));
-  // belfry openings
-  for(const sx of [-1,1]) { G.add(L_box(0.16,4.0,2.0,MATS.archDark,sx*2.74,18.0,tz)); G.add(L_box(0.2,0.36,2.5,brick,sx*2.76,20.3,tz)); G.add(L_box(2.0,4.0,0.16,MATS.archDark,0,18.0,tz+2.88)); G.add(L_box(2.5,0.36,0.2,brick,0,20.3,tz+2.9)); }
-  // rose window & portal
-  const rose=new THREE.Mesh(new THREE.CircleGeometry(1.15,24),glassW); rose.position.set(0,11.6,tz+2.88); G.add(rose);
-  const roseRing=new THREE.Mesh(new THREE.TorusGeometry(1.3,0.17,8,24),brick); roseRing.position.set(0,11.6,tz+2.92); G.add(roseRing);
-  G.add(L_box(2.7,3.9,0.32,brick,0,1.95,tz+2.92)); G.add(L_box(2.1,3.4,0.22,MATS.woodDark,0,1.7,tz+3.12));
-  G.add(L_box(4.0,0.22,1.7,MATS.fountainStone,0,0.11,tz+3.9)); G.add(L_box(4.8,0.2,2.4,MATS.fountainStone,0,0.05,tz+4.4));
-  // tower roof + spire + cross
-  const pyr=new THREE.Mesh(new THREE.ConeGeometry(4.25,6.6,4),roof); pyr.rotation.y=Math.PI/4; pyr.position.set(0,26.3,tz); pyr.castShadow=true; G.add(pyr);
-  const pyr2=new THREE.Mesh(new THREE.ConeGeometry(2.6,3.2,4),roof); pyr2.rotation.y=Math.PI/4; pyr2.position.set(0,14.9+3.0,tz); // decorative small spire on tower face? place on top of nave front instead
-  // top cross
-  const cr=crossMesh(gold,2.2,1.2); cr.position.set(0,29.5,tz); G.add(cr);
-  // small cross on nave ridge
-  const cr2=crossMesh(gold,1.2,0.8); cr2.position.set(0,13.1,-8.0); cr2.rotation.y=Math.PI/2; G.add(cr2);
-  // colliders
-  addColliderRectLocal(l.x,l.z,0.32,0,-1.6,8.3,17.1); addColliderRectLocal(l.x,l.z,0.32,0,tz,5.5,5.8);
+  // --- tall bell tower on the right side of the facade ---
+  const tx=5.35, tz=6.3, tw=5.2, td=5.5, th=23.6, tfront=tz+td/2;
+  G.add(L_box(tw,th,td,white,tx,th/2,tz));
+  for(const yy of [4.2, 10.3, 15.6, 22.7]) G.add(L_box(tw+0.18,0.5,td+0.18,brick,tx,yy,tz));
+  for(const sx of [-1,1]) for(const sz of [-1,1]) G.add(L_box(0.5,th,0.5,brick,tx+sx*(tw/2-0.04),th/2,tz+sz*(td/2-0.04)));
+  // belfry openings (front, sides, back) with louvres and brick surrounds
+  const belfry=(x,z,ry)=>{ const grp=new THREE.Group(); grp.position.set(x,18.4,z); grp.rotation.y=ry; G.add(grp);
+    const dark=L_box(2.0,4.0,0.16,darkGlass,0,0,0,0,false); grp.add(dark);
+    for(let k=0;k<5;k++) grp.add(L_box(2.05,0.12,0.2,brick,0,-1.35+k*0.68,0.03,0,false));
+    grp.add(L_box(2.55,0.3,0.26,brick,0,2.15,0.02,0,false)); grp.add(L_box(2.55,0.26,0.26,stone,0,-2.12,0.02,0,false)); };
+  belfry(tx, tfront+0.07, 0); belfry(tx-tw/2-0.07, tz, -Math.PI/2); belfry(tx+tw/2+0.07, tz, Math.PI/2); belfry(tx, tz-td/2-0.07, Math.PI);
+  // tall narrow tower window and small round oculus below the belfry
+  G.add(L_box(0.95,3.3,0.14,darkGlass,tx,12.3,tfront+0.06,0,false)); G.add(L_box(1.5,0.28,0.22,brick,tx,14.08,tfront+0.06,0,false)); G.add(L_box(1.5,0.28,0.22,brick,tx,10.52,tfront+0.06,0,false));
+  for(const sx of [-1,1]) G.add(L_box(0.24,3.9,0.24,brick,tx+sx*0.62,12.3,tfront+0.07,0,false));
+  const oc=new THREE.Mesh(new THREE.CircleGeometry(0.72,24),glassW); oc.position.set(tx,8.1,tfront+0.13); G.add(oc); const ocr=new THREE.Mesh(new THREE.TorusGeometry(0.82,0.15,8,24),brick); ocr.position.set(tx,8.1,tfront+0.17); G.add(ocr);
+  // tower portal (double wooden doors) and step
+  G.add(L_box(3.0,4.2,0.32,brick,tx,2.2,tfront+0.05,0,false)); G.add(L_box(2.0,3.3,0.22,wood,tx,1.75,tfront+0.14,0,false)); G.add(L_box(3.6,0.24,1.6,stone,tx,0.12,tfront+0.85,0,false));
+  // pyramidal roof, small dormer gables, cross
+  const pyr=new THREE.Mesh(new THREE.ConeGeometry(4.05,6.7,4),roof); pyr.rotation.y=Math.PI/4; pyr.position.set(tx,th+3.35,tz); pyr.castShadow=true; G.add(pyr);
+  for(const [dx,dz,ry] of [[0,1,0],[0,-1,Math.PI],[1,0,Math.PI/2],[-1,0,-Math.PI/2]]){ const dg=L_box(1.5,1.6,0.35,white,tx+dx*(tw/2+0.1),th+0.75,tz+dz*(td/2+0.1),0,false); dg.rotation.y=ry; G.add(dg); const dr=L_box(1.8,0.22,0.55,roof,tx+dx*(tw/2+0.22),th+1.65,tz+dz*(td/2+0.22)); dr.rotation.y=ry; dr.rotation.z=(dx!==0?-dx*0.7:0); G.add(dr); }
+  const cr=crossMesh(gold,2.4,1.25); cr.position.set(tx,th+6.4+1.05,tz); G.add(cr);
+  // --- low monastery wing on the left (like on the photos) ---
+  const wx=-9.7, wz=5.4, ww=4.7, wd=8.8, wh=5.3;
+  G.add(L_box(ww,wh,wd,white,wx,wh/2,wz)); const wroof=makeGableRoofGroup(ww+0.75,wd+0.7,2.0,roof,white); wroof.position.set(wx,wh,wz); wroof.rotation.y=0; G.add(wroof);
+  G.add(L_box(ww+0.12,0.3,wd+0.12,brick,wx,wh-0.2,wz)); G.add(L_box(ww+0.12,0.3,wd+0.12,brick,wx,0.22,wz));
+  for(const zz of [3.4,5.6,7.7]){ G.add(L_box(0.1,1.9,0.9,glassW,wx+ww/2+0.04,3.0,zz,0,false)); G.add(L_box(0.15,0.22,1.18,brick,wx+ww/2+0.05,4.05,zz,0,false)); }
+  for(const xx of [-11.1,-9.7,-8.3]){ G.add(L_box(0.9,1.9,0.1,glassW,xx,3.0,wz+wd/2+0.04,0,false)); G.add(L_box(1.18,0.22,0.15,brick,xx,4.05,wz+wd/2+0.05,0,false)); }
+  G.add(L_box(1.4,2.6,0.14,wood,wx-0.9,1.3,wz+wd/2+0.07,0,false));
+  // --- apse / sacristy at the rear ---
+  G.add(L_box(4.8,7.0,3.8,white,nx,3.5,nz-nd/2-1.6)); const ar=makeGableRoofGroup(5.5,4.4,2.0,roof,white); ar.position.set(nx,7.0,nz-nd/2-1.6); G.add(ar);
+  // colliders (in world axes; G rotation is 0.32)
+  addColliderRectLocal(l.x,l.z,0.32,nx,nz,10.2,17.4);
+  addColliderRectLocal(l.x,l.z,0.32,tx,tz,tw+0.2,td+0.2);
+  addColliderRectLocal(l.x,l.z,0.32,wx,wz,ww+0.2,wd+0.2);
+  addColliderRectLocal(l.x,l.z,0.32,nx,nz-nd/2-1.6,5.2,4.2);
+}
+
+// Orthodox church of the Annunciation is a HOUSE CHURCH on the ground floor of the 23-storey apartment
+// building at Lopatina 17 (confirmed by Minsk Eparchy / pravminsk.by photos: white-framed entrance,
+// sign "Приход храма Благовещения Пресвятой Богородицы", icon in the window, stainless ramp railings).
+// It is NOT a standalone church with onion domes — so we dress the real OSM apartment facade.
+function makeHouseChurchSignTex(){
+  return makeTex(1024,256,(x,W,H)=>{
+    x.fillStyle='#f2f4f6'; x.fillRect(0,0,W,H); x.strokeStyle='#c8cfd6'; x.lineWidth=6; x.strokeRect(3,3,W-6,H-6);
+    // orthodox cross
+    x.strokeStyle='#b8892f'; x.lineCap='butt'; x.lineWidth=15; x.beginPath(); x.moveTo(88,44); x.lineTo(88,214); x.stroke();
+    for(const [yy,ww] of [[86,86],[132,56],[170,44]]){ x.beginPath(); x.moveTo(88-ww/2,yy); x.lineTo(88+ww/2,yy); x.stroke(); }
+    x.beginPath(); x.moveTo(58,148); x.lineTo(118,178); x.stroke();
+    x.fillStyle='#28384d'; x.textAlign='left'; x.textBaseline='middle';
+    x.font='800 56px Manrope, Arial'; x.fillText('ХРАМ БЛАГОВЕЩЕНИЯ',150,86);
+    x.font='800 52px Manrope, Arial'; x.fillStyle='#1f2c3c'; x.fillText('ПРЕСВЯТОЙ БОГОРОДИЦЫ',150,150);
+    x.font='700 24px Manrope, Arial'; x.fillStyle='#6b7785'; x.fillText('БЕЛОРУССКАЯ ПРАВОСЛАВНАЯ ЦЕРКОВЬ · УЛ. ЛОПАТИНА, 17',152,208);
+  });
+}
+function makeHouseChurchIconTex(){
+  return makeTex(256,384,(x,W,H)=>{
+    const g=x.createLinearGradient(0,0,W,H); g.addColorStop(0,'#caa14a'); g.addColorStop(.5,'#f2d98f'); g.addColorStop(1,'#b98732'); x.fillStyle=g; x.fillRect(0,0,W,H);
+    x.strokeStyle='#6e4b1c'; x.lineWidth=10; x.strokeRect(8,8,W-16,H-16);
+    // arched frame
+    x.fillStyle='#e9d7ae'; x.beginPath(); x.moveTo(30,240); x.lineTo(30,116); x.arc(128,116,98,Math.PI,0); x.lineTo(226,240); x.closePath(); x.fill();
+    x.strokeStyle='#8d5e22'; x.lineWidth=6; x.beginPath(); x.moveTo(38,242); x.lineTo(38,116); x.arc(128,116,90,Math.PI,0); x.lineTo(218,242); x.closePath(); x.stroke();
+    // Theotokos in purple maphorion, halo, Child
+    const halo=(cx,cy,r)=>{ x.fillStyle='#f7e7a1'; x.beginPath(); x.arc(cx,cy,r,0,TAU); x.fill(); x.strokeStyle='#9b6f22'; x.lineWidth=4; x.stroke(); };
+    halo(164,112,33); halo(112,140,24);
+    x.fillStyle='#5a2f52'; x.beginPath(); x.moveTo(128,150); x.quadraticCurveTo(200,150,214,250); x.lineTo(140,252); x.closePath(); x.fill();
+    x.fillStyle='#e6b68f'; x.beginPath(); x.arc(164,112,22,0,TAU); x.fill();
+    x.fillStyle='#7b3b4d'; x.beginPath(); x.moveTo(150,150); x.lineTo(186,150); x.lineTo(180,238); x.lineTo(154,238); x.closePath(); x.fill();
+    x.fillStyle='#4b6d9e'; x.beginPath(); x.ellipse(116,200,30,46,0.15,0,TAU); x.fill();
+    x.fillStyle='#e9bd9a'; x.beginPath(); x.arc(112,142,17,0,TAU); x.fill();
+    x.fillStyle='#d7a25c'; x.beginPath(); x.ellipse(100,206,15,24,0.2,0,TAU); x.fill();
+    // Archangel Gabriel on the left with wing and staff
+    halo(58,88,22);
+    x.fillStyle='#4e7a76'; x.beginPath(); x.moveTo(34,112); x.quadraticCurveTo(70,120,78,238); x.lineTo(22,238); x.closePath(); x.fill();
+    x.fillStyle='#dfe9f0'; x.beginPath(); x.moveTo(64,120); x.quadraticCurveTo(104,86,100,176); x.quadraticCurveTo(78,160,66,142); x.closePath(); x.fill();
+    x.fillStyle='#e7b68f'; x.beginPath(); x.arc(58,88,15,0,TAU); x.fill();
+    x.strokeStyle='#7d5a2a'; x.lineWidth=5; x.beginPath(); x.moveTo(20,236); x.lineTo(42,108); x.stroke();
+    // rays / blessing star and bottom caption
+    x.strokeStyle='rgba(255,250,225,.8)'; x.lineWidth=3; for(let k=0;k<7;k++){ const a=-2.5+k*0.32; x.beginPath(); x.moveTo(128+Math.cos(a)*68,278+Math.sin(a)*44); x.lineTo(128+Math.cos(a)*92,278+Math.sin(a)*60); x.stroke(); }
+    x.fillStyle='#4d2f14'; x.font='800 30px Unbounded, Arial'; x.textAlign='center'; x.fillText('БЛАГОВЕЩЕНИЕ',128,337); x.font='700 18px Manrope, Arial'; x.fillText('ДОМОВЫЙ ХРАМ · ЛОПАТИНА, 17',128,364);
+  });
 }
 function buildOrthodox(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); G.rotation.y=0.18; scene.add(G);
-  const white=MATS.churchWhite, roof=MATS.churchRoof, gold=MATS.gold, glow=new THREE.MeshStandardMaterial({color:'#f0cc88',emissive:'#ffc26b',emissiveIntensity:0.3,roughness:.4});
-  // main cube + roof
-  G.add(L_box(9.2,8.6,9.2,white,0,4.3,0)); G.add(L_box(9.5,0.5,9.5,MATS.churchBrick,0,8.45,0));
-  const cone=new THREE.Mesh(new THREE.ConeGeometry(7.0,3.0,4),roof); cone.rotation.y=Math.PI/4; cone.position.set(0,10.2,0); cone.castShadow=true; G.add(cone);
-  // onion dome
-  const pts=[]; const prof=[[0.04,0],[1.05,0],[1.35,0.45],[1.55,1.15],[1.35,2.0],[0.92,2.85],[0.45,3.55],[0.14,4.15],[0.03,4.6]]; for(const [r,y] of prof) pts.push(new THREE.Vector2(r*1.22,y*1.22));
-  const dome=new THREE.Mesh(new THREE.LatheGeometry(pts,18),gold); dome.position.set(0,11.55,0); dome.castShadow=true; G.add(dome);
-  const cr=crossMesh(gold,2.1,1.1); cr.position.set(0,17.2,0); G.add(cr);
-  // drum
-  const drum=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,1.4,16),white); drum.position.set(0,11.45,0); G.add(drum);
-  // bell tower
-  const tz=6.6; G.add(L_box(4.2,15.5,4.2,white,0,7.75,tz)); G.add(L_box(4.45,0.45,4.45,MATS.churchBrick,0,11.2,tz)); G.add(L_box(4.45,0.45,4.45,MATS.churchBrick,0,15.3,tz));
-  for(const sx of [-1,1]){ G.add(L_box(0.14,3.0,1.25,MATS.archDark,sx*2.12,12.9,tz)); G.add(L_box(1.25,3.0,0.14,MATS.archDark,0,12.9,tz+2.12)); }
-  const tr=new THREE.Mesh(new THREE.ConeGeometry(3.25,4.0,4),roof); tr.rotation.y=Math.PI/4; tr.position.set(0,17.5,tz); tr.castShadow=true; G.add(tr);
-  const pts2=prof.map(([r,y])=>new THREE.Vector2(r*0.56,y*0.56)); const d2=new THREE.Mesh(new THREE.LatheGeometry(pts2,14),gold); d2.position.set(0,19.35,tz); G.add(d2);
-  const cr2=crossMesh(gold,1.25,0.7); cr2.position.set(0,22.0,tz); G.add(cr2);
-  G.add(L_box(2.2,3.4,0.24,MATS.woodDark,0,1.7,tz+2.12)); G.add(L_box(2.8,0.25,1.2,MATS.fountainStone,0,0.12,tz+2.7));
-  for(const sx of [-1,1]) for(let k=-1;k<=1;k++){ G.add(L_box(0.1,2.8,0.95,glow,sx*4.62,4.6,k*2.7)); }
-  // chapel apse
-  const apse=new THREE.Mesh(new THREE.CylinderGeometry(2.6,2.6,6.8,12,1,false,0,Math.PI),white); apse.rotation.y=Math.PI/2; apse.position.set(0,3.4,-4.6); apse.castShadow=true; G.add(apse);
-  const apr=new THREE.Mesh(new THREE.ConeGeometry(2.9,1.7,12,1,false,0,Math.PI),roof); apr.rotation.y=Math.PI/2; apr.position.set(0,7.65,-4.6); G.add(apr);
-  addColliderRectLocal(l.x,l.z,0.18,0,0,9.3,9.3); addColliderRectLocal(l.x,l.z,0.18,0,tz,4.3,4.3); addColliderCircleLocal(l.x,l.z,Math.sin(0.18)*(-4.6),Math.cos(0.18)*(-4.6),2.7,8);
+  // find the real 23-storey apartment building at Lopatina 17 nearest to the OSM POI
+  let bi=-1, bd=45; for(let i=0;i<W.buildings.length;i++){ const b=W.buildings[i]; if(b.k!=='apartment') continue; const d=Math.hypot(b.c[0]-l.x,b.c[1]-l.z); if(d<bd){bd=d;bi=i;} }
+  if(bi<0) return; const b=W.buildings[bi], pts=b.p, sgn=signedArea2(pts)>0?-1:1;
+  let best=1e9,ei=0,bt=0; for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length]; const dx=c[0]-a[0],dz=c[1]-a[1],l2=dx*dx+dz*dz; let t=l2?((l.x-a[0])*dx+(l.z-a[1])*dz)/l2:0; t=clamp(t,0.3,0.7); const qx=a[0]+dx*t,qz=a[1]+dz*t; const d=Math.hypot(qx-l.x,qz-l.z); if(d<best){best=d;ei=i;bt=t;} }
+  const A=pts[ei], C=pts[(ei+1)%pts.length]; const dx=C[0]-A[0],dz=C[1]-A[1],L=Math.hypot(dx,dz); if(L<7) return;
+  let nx=-dz/L*sgn,nz=dx/L*sgn; if((A[0]+dx*bt-b.c[0])*nx+(A[1]+dz*bt-b.c[1])*nz<0){nx=-nx;nz=-nz;}
+  const qx=A[0]+dx*bt+nx*0.12, qz=A[1]+dz*bt+nz*0.12; const gy=terrainElev(qx,qz);
+  const G=new THREE.Group(); G.position.set(qx,gy,qz); G.rotation.y=Math.atan2(nx,nz); scene.add(G);
+  const white=MATS.churchWhite, glass=MATS.archDark, gold=MATS.gold, steel=MATS.metalGrey;
+  // white-framed entrance group (door + two windows with icon, like on the Eparchy photos)
+  const frame=(x,y,w,h,d=0.16)=>{ const m=L_box(w,h,d,white,x,y,0.13,0,false); m.castShadow=false; G.add(m); };
+  // doorway
+  G.add(L_box(2.35,2.5,0.1,glass,-1.55,1.28,0.1,0,false)); frame(-1.55,2.52,2.95,0.16); frame(-2.95,1.28,0.16,2.5); frame(-0.15,1.28,0.16,2.5); frame(-1.55,1.28,0.1,2.5);
+  for(const sx of [-1.74,-1.36]) G.add(L_box(0.04,0.5,0.06,steel,sx,1.25,0.2,0,false));
+  // transom
+  frame(-1.55,3.08,3.1,0.5,0.05); G.add(L_box(2.8,0.36,0.06,new THREE.MeshStandardMaterial({color:'#d9e6ef',transparent:true,opacity:.55,roughness:.15,metalness:.1}),-1.55,3.08,0.11,0,false));
+  // window 1 with icon
+  G.add(L_box(1.55,2.1,0.08,glass,1.25,1.98,0.1,0,false)); frame(1.25,3.08,1.75,0.15); frame(1.25,0.88,1.75,0.15); frame(0.42,1.98,0.14,2.3); frame(2.08,1.98,0.14,2.3);
+  const icon=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.5),new THREE.MeshStandardMaterial({map:makeHouseChurchIconTex(),roughness:.75,emissive:'#3b2c10',emissiveIntensity:.22})); icon.position.set(1.25,2.05,0.19); G.add(icon);
+  // window 2
+  G.add(L_box(1.35,2.0,0.08,glass,3.2,1.95,0.1,0,false)); frame(3.2,3.0,1.55,0.15); frame(3.2,0.9,1.55,0.15); frame(2.48,1.95,0.14,2.2); frame(3.92,1.95,0.14,2.2);
+  // big white sign above the entrance: "ХРАМ БЛАГОВЕЩЕНИЯ ПРЕСВЯТОЙ БОГОРОДИЦЫ"
+  const signTex=makeHouseChurchSignTex(); const sign=new THREE.Mesh(new THREE.PlaneGeometry(6.5,1.62),new THREE.MeshBasicMaterial({map:signTex,toneMapped:false})); sign.position.set(0.75,4.42,0.2); G.add(sign);
+  G.add(L_box(6.7,0.08,0.2,white,0.75,3.57,0.14,0,false)); G.add(L_box(6.7,0.08,0.2,white,0.75,5.27,0.14,0,false));
+  // a small gold orthodox cross mounted above the sign (wall cross, no domes)
+  const cr=crossMesh(gold,0.95,0.62); cr.position.set(0.75,5.87,0.22); G.add(cr);
+  // porch slab, steps and stainless-steel ramp railings
+  G.add(L_box(4.8,0.22,1.5,MATS.fountainStone,0.75,0.11,0.82,0,false)); G.add(L_box(3.0,0.14,0.55,MATS.stoneGrey,-1.55,0.07,1.75,0,false));
+  for(const sx of [-1.0,2.5]){ for(const zz of [0.35,1.45,2.15]) G.add(L_box(0.06,0.95,0.06,steel,sx,0.48,zz,0,false)); G.add(L_box(0.06,0.06,1.95,steel,sx,0.96,1.25,0,false)); G.add(L_box(0.05,0.05,1.95,steel,sx,0.55,1.25,0,false)); }
+  addColliderRectLocal(qx,qz,Math.atan2(nx,nz),0.75,0.82,4.9,1.6,1.2);
 }
 function buildMemorial(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); scene.add(G);
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
   // plaza
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(8.6,8.6,0.08,28),MATS.plazaMat); pad.position.y=0.042; pad.receiveShadow=true; G.add(pad);
   const step1=L_box(9.6,0.3,4.2,MATS.stoneDark,0,0.19,0); G.add(step1); const step2=L_box(8.2,0.3,3.4,MATS.stoneGrey,0,0.49,0); G.add(step2);
@@ -452,7 +537,7 @@ function buildMemorial(l){
   addColliderRectLocal(l.x,l.z,0,0,0.2,8.2,3.5);
 }
 function buildFountain(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); scene.add(G);
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(9.2,9.2,0.07,32),MATS.plazaMat); pad.position.y=0.04; pad.receiveShadow=true; G.add(pad);
   const basin=new THREE.Mesh(new THREE.CylinderGeometry(5.3,5.5,0.62,36),MATS.fountainStone); basin.position.y=0.36; basin.castShadow=true; basin.receiveShadow=true; G.add(basin);
   const rim=new THREE.Mesh(new THREE.TorusGeometry(5.25,0.22,8,36),MATS.fountainStone); rim.rotation.x=Math.PI/2; rim.position.y=0.7; G.add(rim);
@@ -469,7 +554,7 @@ function buildFountain(l){
   addColliderCircleLocal(l.x,l.z,0,0,5.45,16);
 }
 function buildLos(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); G.rotation.y=-0.72; scene.add(G); const b=MATS.bronze;
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); G.rotation.y=-0.72; scene.add(G); const b=MATS.bronze;
   G.add(L_box(4.4,0.55,2.0,MATS.stoneDark,0,0.28,0)); G.add(L_box(3.9,0.14,1.5,MATS.stoneGrey,0,0.62,0));
   const body=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),b); body.scale.set(1.95,0.95,0.78); body.position.set(0,2.35,0); body.castShadow=true; G.add(body);
   const rump=new THREE.Mesh(new THREE.SphereGeometry(0.72,12,8),b); rump.position.set(-1.35,2.25,0); rump.castShadow=true; G.add(rump);
@@ -484,7 +569,7 @@ function buildLos(l){
   addColliderRectLocal(l.x,l.z,-0.72,0,0,4.5,2.1);
 }
 function buildSobaka(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); G.rotation.y=0.4; scene.add(G); const green=new THREE.MeshStandardMaterial({color:'#6fae5a',roughness:.8});
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); G.rotation.y=0.4; scene.add(G); const green=new THREE.MeshStandardMaterial({color:'#6fae5a',roughness:.8});
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,0.08,20),MATS.plazaMat); pad.position.y=0.04; G.add(pad);
   // doghouse
   G.add(L_box(2.0,1.45,1.85,green,0,0.78,0)); G.add(L_box(1.6,1.0,0.12,MATS.archLight,0,0.62,0.96)); const arch=new THREE.Mesh(new THREE.CircleGeometry(0.48,16,0,Math.PI),MATS.archDark); arch.position.set(0,1.1,1.03); G.add(arch); G.add(L_box(0.96,0.55,0.1,MATS.archDark,0,0.82,1.02));
@@ -499,7 +584,7 @@ function buildSobaka(l){
   addColliderRectLocal(l.x,l.z,0.4,0.2,0,3.0,2.9);
 }
 function buildMainSquare(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); scene.add(G);
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
   // paved plaza + decorative inner circle + compass ring
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(20,20,0.07,56),MATS.plazaMat); pad.position.y=0.035; pad.receiveShadow=true; G.add(pad);
   const inner=new THREE.Mesh(new THREE.CylinderGeometry(8.2,8.2,0.085,44),MATS.pavingDarkMat); inner.position.y=0.041; inner.receiveShadow=true; G.add(inner);
@@ -535,7 +620,7 @@ function buildMainSquare(l){
   for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.PI/4; const u=Math.cos(a)*13.1, v=Math.sin(a)*13.1; G.add(L_box(0.13,3.5,0.13,MATS.lampPole,u,1.75,v)); G.add(L_box(0.34,0.42,0.34,MATS.lampHead,u,3.52,v)); }
 }
 function buildPropeller(l){
-  const G=new THREE.Group(); G.position.set(l.x,0,l.z); scene.add(G);
+  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(5.8,5.8,0.1,24),MATS.playMulti); pad.position.y=0.042; pad.receiveShadow=true; G.add(pad);
   G.add(L_box(1.35,0.5,1.35,MATS.stoneDark,0,0.3,0)); G.add(L_mesh(new THREE.CylinderGeometry(0.16,0.24,4.6,10),MATS.metalGrey,0,2.8,0));
   const hub=L_mesh(new THREE.SphereGeometry(0.38,12,8),MATS.toyYellow,0,5.15,0); G.add(hub);
@@ -555,7 +640,7 @@ function buildMural(l, variant){
   let nx=-dz/L*sgn,nz=dx/L*sgn; if((A[0]+dx*bt-b.c[0])*nx+(A[1]+dz*bt-b.c[1])*nz<0){nx=-nx;nz=-nz;}
   const w=Math.min(8.5,L*0.62), h=Math.min(10.5, Math.max(3.2,b.h-3.2)); const baseY=Math.max(2.2, Math.min(b.h-h-0.6, b.h*0.42-h/2+2.5));
   const tex=makeMuralTexture(variant); const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.9,metalness:0}); const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
-  const qx=A[0]+dx*bt+nx*0.14, qz=A[1]+dz*bt+nz*0.14; mesh.position.set(qx, baseY+h/2, qz); mesh.rotation.y=Math.atan2(nx,nz); mesh.matrixAutoUpdate=false; mesh.updateMatrix(); scene.add(mesh);
+  const qx=A[0]+dx*bt+nx*0.14, qz=A[1]+dz*bt+nz*0.14; mesh.position.set(qx, terrainElev(qx,qz)+baseY+h/2, qz); mesh.rotation.y=Math.atan2(nx,nz); mesh.matrixAutoUpdate=false; mesh.updateMatrix(); scene.add(mesh);
 }
 function nearestBuildingFastForMural(x,z){ if(pointInBuildingFast(x,z,0)>=0) return pointInBuildingFast(x,z,4); let best=-1,bd=32; for(const i of nearbyBuildingsFast(x,z,40)){ const b=W.buildings[i]; if(b.k==='house'||b.k==='shed'||b.k==='garage'||b.k==='canopy'||b.k==='church') continue; const d=Math.hypot(b.c[0]-x,b.c[1]-z); if(d<bd){bd=d;best=i;} } return best; }
 function makeMuralTexture(variant){
@@ -616,7 +701,7 @@ function buildMarkersAndCollectibles(){
   ]);
   pg.setAttribute('position',new THREE.BufferAttribute(v,3)); pg.computeVertexNormals();
   for(const c of W.collectibles){
-    const m=new THREE.Mesh(pg,MATS.paperPlane); m.position.set(c.x,1.45,c.z); m.scale.setScalar(0.95); m.castShadow=true; scene.add(m);
+    const m=new THREE.Mesh(pg,MATS.paperPlane); m.position.set(c.x,terrainElev(c.x,c.z)+1.45,c.z); m.scale.setScalar(0.95); m.castShadow=true; scene.add(m);
     collectibleMeshes.push({data:c,mesh:m,collected:false,baseY:1.45});
   }
 }
