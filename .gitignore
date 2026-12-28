@@ -1,0 +1,19 @@
+# dependencies & local tooling
+node_modules/
+.tools/
+*.log
+
+# test artifacts
+test-results/
+screenshots/tmp/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
+
+# raw research dumps that are not needed for the game runtime
+research/raw/*.tmp
+research/map-debug.svg
+research/map-debug.png
