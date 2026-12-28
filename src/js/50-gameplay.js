@@ -4,7 +4,7 @@
 const SAVE_KEY = 'kopische-novaya-borovaya-save-v2';
 const SPAWN = { x:-360, z:-7 };
 const NOLOCK = URLP.get('nolock')==='1' || DEMO.noLock;
-const state = { money:300, missionIdx:0, stepIdx:0, items:{}, collected:new Set(), finished:false, planeBonus:false, started:false };
+const state = { money:300, missionIdx:0, stepIdx:0, items:{}, collected:new Set(), finished:false, planeBonus:false, started:false, gender:null };
 let currentPOI = null, currentCarIdx = -1, lastPromptKey = '';
 let lastInteractAt = -10, lastSaveAt = 0, lastAddrUpdate = 0, lastLocUpdate = 0, lastMiniUpdate = 0, lastBigMapDraw = 0;
 let missionMarkerTarget = null;
@@ -110,13 +110,14 @@ function updateHUDStats(){ const m=$('money'); if(m) m.textContent=fmtInt(state.
 function saveGame(){
   if(ui.phase==='loading') return;
   try {
-    const data={ v:2, money:state.money, missionIdx:state.missionIdx, stepIdx:state.stepIdx, items:state.items, collected:[...state.collected], finished:state.finished, planeBonus:state.planeBonus, started:state.started, pos:{x:Math.round(player.x*10)/10, z:Math.round(player.z*10)/10}, ts:Date.now() };
+    const data={ v:2, gender:state.gender, money:state.money, missionIdx:state.missionIdx, stepIdx:state.stepIdx, items:state.items, collected:[...state.collected], finished:state.finished, planeBonus:state.planeBonus, started:state.started, pos:{x:Math.round(player.x*10)/10, z:Math.round(player.z*10)/10}, ts:Date.now() };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data)); lastSaveAt=nowSec();
   } catch(e){}
 }
 function loadSave(){
   let d=null; try{ d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
   if(!d || d.v!==2){ return; }
+  state.gender=(d.gender==='m'||d.gender==='f')?d.gender:null;
   state.money=Number.isFinite(d.money)?d.money:300; state.items=d.items||{}; state.collected=new Set(Array.isArray(d.collected)?d.collected:[]); state.finished=!!d.finished; state.planeBonus=!!d.planeBonus; state.started=!!d.started;
   if(state.finished){ state.missionIdx=MISSIONS.length; state.stepIdx=0; } else { state.missionIdx=clamp(Number(d.missionIdx)||0,0,MISSIONS.length-1); state.stepIdx=clamp(Number(d.stepIdx)||0,0,MISSIONS[state.missionIdx].steps.length-1); }
   if(d.pos && Number.isFinite(d.pos.x) && Number.isFinite(d.pos.z) && d.pos.x>PLAY.minX+5 && d.pos.x<PLAY.maxX-5 && d.pos.z>PLAY.minZ+5 && d.pos.z<PLAY.maxZ-5){ player.x=d.pos.x; player.z=d.pos.z; }
@@ -128,7 +129,7 @@ function resetGame(){
   ui.viewMode=0; if(cockpitGroup) cockpitGroup.visible=false; state.money=300; state.missionIdx=0; state.stepIdx=0; state.items={}; state.collected=new Set(); state.finished=false; state.planeBonus=false; state.started=false;
   player.x=SPAWN.x; player.z=SPAWN.z; player.y=0; player.vy=0; player.vx=0; player.vz=0; player.rot=Math.PI; resolveCircle(player,0.36); cam.yaw=0.24; cam.pitch=0.16; cam.targetDist=6.3; cam.curDist=6.6;
   for(const cm of collectibleMeshes){ cm.collected=false; cm.mesh.visible=true; }
-  updateMissionUI(); updateHUDStats(); saveGame();
+  applyGender(); updateMissionUI(); updateHUDStats(); saveGame();
 }
 
 // ---------- mission marker & collectibles ----------
@@ -313,7 +314,7 @@ function pauseHtml(){
   const now=getMinskNow(), s=SEASONS[seasonState];
   return `<div class="modal-head"><div><span class="eyebrow">ПАУЗА · ${s.label.toUpperCase()} · ${fmtClock(now.mins)}</span><h2 class="modal-title">Копище ждёт</h2><div class="modal-sub">${now.da} ${MONTHS_GEN[now.mo-1]}, ${WEEKDAYS[now.dow]} · время в Минске идёт своим ходом</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
   <div class="modal-body"><p>Прогресс сохраняется автоматически: миссии, покупки, самолётики и ваше местоположение.</p>
-  <div class="pause-grid"><button class="btn-primary span2" id="pm-resume">Продолжить игру</button><button class="btn-ghost" id="pm-map">Карта</button><button class="btn-ghost" id="pm-help">Как играть</button><button class="btn-ghost" id="pm-sound">Звук: ${AUDIO.muted?'выкл':'вкл'}</button><button class="btn-ghost" id="pm-about">Об игре и источниках</button><button class="btn-ghost" id="pm-restart">Начать заново</button></div></div>`;
+  <div class="pause-grid"><button class="btn-primary span2" id="pm-resume">Продолжить игру</button><button class="btn-ghost" id="pm-map">Карта</button><button class="btn-ghost" id="pm-character">Персонаж: ${state.gender==='f'?'Девушка':'Парень'}</button><button class="btn-ghost" id="pm-help">Как играть</button><button class="btn-ghost" id="pm-sound">Звук: ${AUDIO.muted?'выкл':'вкл'}</button><button class="btn-ghost" id="pm-about">Об игре и источниках</button><button class="btn-ghost" id="pm-restart">Начать заново</button></div></div>`;
 }
 function openPause(){
   if(ui.phase!=='playing' && ui.phase!=='paused') return;
@@ -321,6 +322,7 @@ function openPause(){
   openGameModal(pauseHtml(),{kind:'pause',dismissible:true,onClose:()=>resumeGame(),after:()=>{
     $('pm-resume').addEventListener('click',()=>{ sfx('click'); closeModal(); });
     $('pm-map').addEventListener('click',()=>{ sfx('click'); openMapModal(true); });
+    $('pm-character').addEventListener('click',()=>{ sfx('click'); openCharacterChooser(false); });
     $('pm-help').addEventListener('click',()=>{ sfx('click'); openHelpModal(true); });
     $('pm-about').addEventListener('click',()=>{ sfx('click'); openAboutModal(true); });
     $('pm-sound').addEventListener('click',()=>{ AUDIO.muted=!AUDIO.muted; if(AUDIO.master) AUDIO.master.gain.value=AUDIO.muted?0:0.55; $('pm-sound').textContent='Звук: '+(AUDIO.muted?'выкл':'вкл'); sfx('click'); });
@@ -633,7 +635,7 @@ function setupTouch(){
 // ---------- start screen / begin / pause button wiring ----------
 function setupUI(){
   initAddressOverlay();
-  $('btn-play').addEventListener('click',()=>{ sfx('click'); beginPlaying(); });
+  $('btn-play').addEventListener('click',()=>{ sfx('click'); handlePlayClick(); });
   $('btn-start-map').addEventListener('click',()=>{ sfx('click'); openMapModal(false); });
   $('btn-start-help').addEventListener('click',()=>{ sfx('click'); openHelpModal(false); });
   $('btn-map-open').addEventListener('click',()=>{ if(ui.phase==='playing'){ openMapModal(false); } });
@@ -643,6 +645,34 @@ function setupUI(){
   const setMissionCollapsed=(c,persist=true)=>{ if(!mt||!mc) return; mc.classList.toggle('collapsed',c); mt.setAttribute('aria-expanded',String(!c)); mt.setAttribute('aria-label',c?'Развернуть задание':'Свернуть задание'); if(persist){ try{ localStorage.setItem('kopische-mission-collapsed',c?'1':'0'); }catch(e){} } };
   if(mt){ mt.addEventListener('click',(e)=>{ e.stopPropagation(); setMissionCollapsed(!mc.classList.contains('collapsed')); sfx('click'); }); try{ if(localStorage.getItem('kopische-mission-collapsed')==='1') setMissionCollapsed(true,false); }catch(e){} }
 }
+// ---------- character selection (first launch / pause menu) ----------
+function handlePlayClick(){
+  audioInit(); if(AUDIO.ctx && AUDIO.ctx.state==='suspended') AUDIO.ctx.resume().catch(()=>{});
+  if(!state.gender){ openCharacterChooser(true); return; }
+  beginPlaying();
+}
+function characterAvatarSvg(kind){
+  const female=kind==='f';
+  return female
+    ? `<svg viewBox="0 0 140 170" width="140" height="170" aria-hidden="true"><ellipse cx="70" cy="158" rx="44" ry="8" fill="rgba(0,0,0,.35)"/><path d="M42 70c0-24 12-40 28-40s28 16 28 40l-4 38H46z" fill="#5a3d2b"/><rect x="52" y="122" width="15" height="34" rx="6" fill="#303648"/><rect x="73" y="122" width="15" height="34" rx="6" fill="#303648"/><rect x="48" y="150" width="23" height="10" rx="4" fill="#202328"/><rect x="69" y="150" width="23" height="10" rx="4" fill="#202328"/><path d="M46 84c8-8 40-8 48 0l6 48c-16 8-44 8-60 0z" fill="#d8506a"/><rect x="61" y="78" width="18" height="12" rx="5" fill="#e6b590"/><circle cx="70" cy="60" r="20" fill="#eec09a"/><path d="M48 58c0-18 10-28 22-28s22 10 22 28c-7-9-15-12-22-12s-15 3-22 12z" fill="#5a3d2b"/><path d="M70 30c9 0 17 6 19 16-8-3-15-4-22-2-4 1-8 1-12-1 4-8 9-13 15-13z" fill="#f3ede2"/><circle cx="70" cy="18" r="8" fill="#f3ede2"/><path d="M52 91l-9 35" stroke="#d8506a" stroke-width="12" stroke-linecap="round"/><path d="M88 91l9 35" stroke="#d8506a" stroke-width="12" stroke-linecap="round"/><circle cx="42" cy="130" r="6" fill="#eec09a"/><circle cx="98" cy="130" r="6" fill="#eec09a"/><path d="M48 97c14 6 30 6 44 0" stroke="#f2b84b" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`
+    : `<svg viewBox="0 0 140 170" width="140" height="170" aria-hidden="true"><ellipse cx="70" cy="158" rx="44" ry="8" fill="rgba(0,0,0,.35)"/><rect x="52" y="122" width="15" height="34" rx="6" fill="#2b3442"/><rect x="73" y="122" width="15" height="34" rx="6" fill="#2b3442"/><rect x="48" y="150" width="23" height="10" rx="4" fill="#202328"/><rect x="69" y="150" width="23" height="10" rx="4" fill="#202328"/><path d="M45 84c9-8 41-8 50 0l7 48c-18 8-46 8-64 0z" fill="#e26b36"/><rect x="61" y="78" width="18" height="12" rx="5" fill="#e2b28d"/><circle cx="70" cy="60" r="20" fill="#e7b58f"/><path d="M50 56c0-16 9-26 20-26s20 10 20 26c-6-7-13-9-20-9s-14 2-20 9z" fill="#4a3426"/><path d="M48 48c2-14 11-22 22-22s20 8 22 22c-8-5-14-7-22-7s-14 2-22 7z" fill="#f3b63f"/><circle cx="70" cy="22" r="7" fill="#fff5e0"/><path d="M51 91l-8 35" stroke="#e26b36" stroke-width="12" stroke-linecap="round"/><path d="M89 91l8 35" stroke="#e26b36" stroke-width="12" stroke-linecap="round"/><circle cx="43" cy="130" r="6" fill="#e2b28d"/><circle cx="97" cy="130" r="6" fill="#e2b28d"/><path d="M49 95c13 6 29 6 42 0" stroke="#f1e6d2" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`;
+}
+function openCharacterChooser(first=false){
+  const cur=state.gender;
+  const html=`<div class="modal-head"><div><span class="eyebrow">${first?'ПЕРВЫЙ ЗАПУСК':'ПЕРСОНАЖ'}</span><h2 class="modal-title">${first?'Кто вы в Копище?':'Выберите персонажа'}</h2><div class="modal-sub">${first?'Выберите парня или девушку — внешность, одежда по сезону и причёска будут соответствующими. Позже персонажа можно сменить в меню.':'Вы можете сменить персонажа в любой момент — прогресс, деньги и миссии сохранятся.'}</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
+  <div class="modal-body"><div class="char-grid">
+    <button class="char-card ${cur==='m'?'active':''}" data-gender="m" type="button"><div class="char-avatar">${characterAvatarSvg('m')}</div><div class="char-name">Парень</div><div class="char-desc">Тёплая куртка, кепка с помпоном, уверенный шаг. Классический герой Новой Боровой.</div><div class="char-pick">${cur==='m'?'Выбран':'Выбрать'}</div></button>
+    <button class="char-card ${cur==='f'?'active':''}" data-gender="f" type="button"><div class="char-avatar">${characterAvatarSvg('f')}</div><div class="char-name">Девушка</div><div class="char-desc">Длинные волосы и хвостик, яркое пальто, белая шапочка. Исследуйте Копище с новым образом.</div><div class="char-pick">${cur==='f'?'Выбрана':'Выбрать'}</div></button>
+  </div></div>`;
+  openGameModal(html,{kind:'character',size:'wide',dismissible:true,onClose: first ? ()=>{} : ()=>openPause(),after:()=>{ document.querySelectorAll('[data-gender]').forEach(b=>b.addEventListener('click',()=>selectCharacter(b.dataset.gender,first))); }});
+}
+function selectCharacter(g,first=false){
+  if(g!=='m'&&g!=='f') return; state.gender=g; applyGender(); saveGame(); sfx('ok');
+  showToast(g==='f'?'Выбрана героиня: девушка в ярком пальто':'Выбран герой: парень в тёплой куртке','gold',2200);
+  closeModal(true); ui.modal=null; ui.modalOpts=null; ui.modalKind='';
+  if(first){ if(ui.phase==='menu') beginPlaying(); } else { if(ui.phase==='paused') openPause(); else { ui.phase='playing'; resumeGame(); } }
+}
+
 function beginPlaying(){
   if(ui.phase!=='menu') return; audioInit(); if(AUDIO.ctx && AUDIO.ctx.state==='suspended') AUDIO.ctx.resume().catch(()=>{}); ui.phase='playing'; ui.started=true; lastInteractAt=nowSec()-2;
   const ss=$('start-screen'); ss.classList.add('closing'); setTimeout(()=>ss.classList.add('hidden'),620); $('hud').classList.remove('hidden'); document.body.classList.add('playing');
@@ -712,7 +742,7 @@ async function initGame(){
     const now0=getMinskNow(); applySeason(now0.season,true); updateEnvironment(true);
     buildStaticWorld();
     setLoading(78,'Физика, коллизии и уличная мебель'); await tick(12);
-    initColliders(); player.x=SPAWN.x; player.z=SPAWN.z; initPlayer(); initCockpit(); initParticles(); loadSave();
+    initColliders(); player.x=SPAWN.x; player.z=SPAWN.z; initPlayer(); initCockpit(); initParticles(); loadSave(); applyGender();
     { const tmp={x:player.x,z:player.z}; resolveCircle(tmp,0.4); player.x=tmp.x; player.z=tmp.z; if(!isFreeSpot(player.x,player.z,0.3)){ player.x=SPAWN.x; player.z=SPAWN.z; } }
     applySeason(seasonState,true);
     setLoading(84,'Автомобили, парковки и дорожное движение'); await tick(12);

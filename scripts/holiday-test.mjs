@@ -11,7 +11,7 @@ async function openDemo(date,time){ const ctx=await browser.newContext({viewport
 {
   const {ctx,page}=await openDemo('2026-12-28','13:00'); await page.waitForTimeout(1100);
   const title=await page.evaluate(()=>{ const h=document.querySelector('.start-title-wrap h1'); const r=h.getBoundingClientRect(); const c=document.querySelector('.start-content').getBoundingClientRect(); return {text:h.textContent,right:r.right,cRight:c.right,w:r.width}; }); check('start title shows full КОПИЩЕ', /КОПИЩЕ/.test(title.text)&&title.right<=1366, JSON.stringify(title)); await page.screenshot({path:path.join(outDir,'01-christmas-menu.png')});
-  await page.click('#btn-play'); await page.waitForTimeout(1500);
+  await page.click('#btn-play'); await page.waitForTimeout(350); if(await page.$('[data-gender="m"]')) await page.click('[data-gender="m"]'); await page.waitForTimeout(1500);
   let h=await page.evaluate(()=>({active:__K.HOLIDAY.active,newYear:__K.HOLIDAY.newYear,decor:__K.holiday,season:__K.season,body:document.body.classList.contains('holiday'),date:document.getElementById('env-date').textContent})); check('holiday decorations active on Dec 28', h.active&&!h.newYear&&h.season==='winter'&&h.decor&&h.decor.trees>=1&&h.decor.lampSprites>0&&h.decor.star&&h.body, JSON.stringify(h));
   await page.evaluate(()=>{ __K.teleport(-367,-6,0.12); __K.cam.pitch=0.1; __K.cam.targetDist=8; __K.cam.curDist=8.5; }); await page.waitForTimeout(900); await page.screenshot({path:path.join(outDir,'02-christmas-square.png')});
   const star=await page.evaluate(()=>{ const sp=__K.scene.children.find(o=>o.isSprite&&o.scale.x>150); if(!sp) return null; const p=sp.position.clone().project(__K.camera); return {ndc:[p.x,p.y,p.z],op:sp.material.opacity,dist:sp.position.distanceTo(__K.camera.position)}; }); check('Star of Bethlehem visible in the sky', !!star&&Math.abs(star.ndc[0])<1.05&&Math.abs(star.ndc[1])<1.05&&star.op>0.4, JSON.stringify(star));
@@ -30,7 +30,7 @@ async function openDemo(date,time){ const ctx=await browser.newContext({viewport
 }
 // --- Christmas night ---
 {
-  const {ctx,page}=await openDemo('2026-12-28','20:30'); await page.waitForTimeout(1000); await page.screenshot({path:path.join(outDir,'04-christmas-night-menu.png')}); await page.click('#btn-play'); await page.waitForTimeout(1400);
+  const {ctx,page}=await openDemo('2026-12-28','20:30'); await page.waitForTimeout(1000); await page.screenshot({path:path.join(outDir,'04-christmas-night-menu.png')}); await page.click('#btn-play'); await page.waitForTimeout(350); if(await page.$('[data-gender="m"]')) await page.click('[data-gender="m"]'); await page.waitForTimeout(1400);
   await page.evaluate(()=>{ __K.teleport(-367,-6,0.12); __K.cam.pitch=0.08; __K.cam.targetDist=8; __K.cam.curDist=8.5; }); await page.waitForTimeout(1100); await page.screenshot({path:path.join(outDir,'05-christmas-night-square.png')});
   const night=await page.evaluate(()=>({el:__K.ENV.solar.elDeg,lights:__K.ENV.nightLights,starOp:__K.holiday.star?__K.scene.children.find(o=>o.isSprite&&o.scale.x>150)?.material.opacity:null,decor:__K.holiday})); check('night lighting + star glow on holiday', night.el<-6&&night.lights>0.8&&night.starOp>0.65, JSON.stringify(night));
   let santa=null; for(let i=0;i<14;i++){ await page.waitForTimeout(700); santa=await page.evaluate(()=>window.__santaDebug?window.__santaDebug():null); if(santa) break; }
@@ -39,14 +39,14 @@ async function openDemo(date,time){ const ctx=await browser.newContext({viewport
 }
 // --- New Year night ---
 {
-  const {ctx,page}=await openDemo('2026-12-31','23:50'); await page.waitForTimeout(900); await page.screenshot({path:path.join(outDir,'07-newyear-menu.png')}); await page.click('#btn-play'); await page.waitForTimeout(1400);
+  const {ctx,page}=await openDemo('2026-12-31','23:50'); await page.waitForTimeout(900); await page.screenshot({path:path.join(outDir,'07-newyear-menu.png')}); await page.click('#btn-play'); await page.waitForTimeout(350); if(await page.$('[data-gender="m"]')) await page.click('[data-gender="m"]'); await page.waitForTimeout(1400);
   const ny=await page.evaluate(()=>({active:__K.HOLIDAY.active,newYear:__K.HOLIDAY.newYear,decor:__K.holiday,date:document.getElementById('env-date').textContent,season:__K.season})); check('New Year mode on Dec 31', ny.active&&ny.newYear&&ny.decor&&ny.decor.trees>=1&&/Новый год/.test(ny.date), JSON.stringify(ny));
   await page.evaluate(()=>{ __K.teleport(-367,-6,0.12); __K.cam.pitch=0.08; __K.cam.targetDist=8; __K.cam.curDist=8.5; }); await page.waitForTimeout(1100); await page.screenshot({path:path.join(outDir,'08-newyear-square.png')});
   await ctx.close();
 }
 // --- Non-holiday control ---
 {
-  const {ctx,page}=await openDemo('2026-09-15','13:00'); await page.click('#btn-play'); await page.waitForTimeout(900);
+  const {ctx,page}=await openDemo('2026-09-15','13:00'); await page.click('#btn-play'); await page.waitForTimeout(350); if(await page.$('[data-gender="m"]')) await page.click('[data-gender="m"]'); await page.waitForTimeout(900);
   const nh=await page.evaluate(()=>({active:__K.HOLIDAY.active,decor:__K.holiday,body:document.body.classList.contains('holiday')})); check('no holiday decorations in September', !nh.active&&!nh.decor&&!nh.body, JSON.stringify(nh)); await ctx.close();
 }
 console.log('\nERRORS:',errors.length); errors.slice(0,8).forEach(e=>console.log(' - '+e));

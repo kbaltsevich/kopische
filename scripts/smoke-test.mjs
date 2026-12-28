@@ -29,7 +29,7 @@ if(ready){
   await page.waitForTimeout(1800);
   await page.screenshot({path:path.join(outDir,'01-menu.png')});
   // begin playing through real UI click
-  await page.click('#btn-play');
+  await page.click('#btn-play'); await page.waitForTimeout(350); if(await page.$('[data-gender="m"]')) await page.click('[data-gender="m"]');
   await page.waitForTimeout(1600);
   const st=await page.evaluate(()=>({phase:window.__K.phase, mission:window.__K.state.missionIdx, step:window.__K.state.stepIdx, target:window.__K.target&&window.__K.target.name, player:[window.__K.player.x,window.__K.player.z], fps:window.__K.fps||null}));
   console.log('after play', JSON.stringify(st));

@@ -116,16 +116,39 @@ function createHumanoid(opts={}){
   g.traverse(o=>{ if(o.isMesh && o.castShadow===undefined) o.castShadow=true; });
   return {group:g, parts:{torso,head,armL,armR,legL,legR,hat,scarf,hips,shoulders}, mats:{coat:torsoMat,pants:pantsMat,skin:skinMat,hair:hairMat,shoes:shoeMat,hat:hatMat,scarf:scarfMat}};
 }
+let playerHairLong=null;
 function initPlayer(){
   const h=createHumanoid({coat:'#e26b36',pants:'#2b3442',hat:'#f3b63f',scarf:'#f1e6d2'}); playerRoot=h.group; playerParts=h.parts; playerMats=h.mats; playerHat=h.parts.hat; playerScarf=h.parts.scarf; scene.add(playerRoot);
+  // long hair / ponytail for the female character
+  playerHairLong=new THREE.Group(); const hm=playerMats.hair;
+  const back=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),hm); back.scale.set(1.08,1.5,0.66); back.position.set(0,-0.13,-0.085); back.castShadow=true; playerHairLong.add(back);
+  for(const sx of [-1,1]){ const strand=new THREE.Mesh(new THREE.BoxGeometry(0.058,0.36,0.1),hm); strand.position.set(sx*0.148,-0.12,0.02); strand.rotation.z=sx*0.07; strand.castShadow=true; playerHairLong.add(strand); }
+  const tail=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),hm); tail.scale.set(0.82,2.5,0.82); tail.position.set(0,-0.47,-0.15); tail.rotation.x=0.28; tail.castShadow=true; playerHairLong.add(tail);
+  const tie=new THREE.Mesh(new THREE.TorusGeometry(0.062,0.022,6,12),playerMats.hat); tie.position.set(0,-0.33,-0.115); tie.rotation.x=1.1; playerHairLong.add(tie);
+  playerHairLong.visible=false; playerParts.head.add(playerHairLong);
   playerRoot.position.set(player.x,0,player.z); playerRoot.rotation.y=player.rot;
+  applyGender();
+}
+function applyGender(){
+  if(!playerParts) return; const female=state.gender==='f';
+  if(playerHairLong) playerHairLong.visible=female;
+  const P=playerParts; P.torso.scale.set(female?0.9:1,1,female?0.92:1); P.shoulders.scale.set(female?0.86:1,1,female?0.92:1); P.hips.scale.set(female?0.96:1,1,female?0.96:1);
+  P.armL.position.x=female?-0.272:-0.3; P.armR.position.x=female?0.272:0.3; P.legL.position.x=female?-0.105:-0.115; P.legR.position.x=female?0.105:0.115;
+  setPlayerOutfit(seasonState||'summer');
 }
 function setPlayerOutfit(season){
-  if(!playerMats) return; let o;
-  if(season==='winter') o={coat:'#e26b36',pants:'#2b3442',hat:'#f3b63f',scarf:'#f1e6d2',hatOn:true,scarfOn:true,skin:'#e2b28d'};
-  else if(season==='spring') o={coat:'#3f8d80',pants:'#374553',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e5b690'};
-  else if(season==='summer') o={coat:'#eee5d3',pants:'#617c92',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e8b992'};
-  else o={coat:'#c88b36',pants:'#3a3a40',hat:'#6e4b37',scarf:'#8f432f',hatOn:true,scarfOn:false,skin:'#e2b28d'};
+  if(!playerMats) return; const female=state.gender==='f'; let o;
+  if(female){
+    if(season==='winter') o={coat:'#d8506a',pants:'#333a4a',hat:'#f3ede2',scarf:'#f2b84b',hatOn:true,scarfOn:true,skin:'#e6b590'};
+    else if(season==='spring') o={coat:'#59a88f',pants:'#5b6f86',hat:'#f3ede2',scarf:'#f4e3d0',hatOn:false,scarfOn:false,skin:'#e9bb96'};
+    else if(season==='summer') o={coat:'#f3d6cf',pants:'#7d9bb5',hat:'#f3ede2',scarf:'#f4e3d0',hatOn:false,scarfOn:false,skin:'#edc09b'};
+    else o={coat:'#984b60',pants:'#303648',hat:'#e2bb63',scarf:'#dcc8a8',hatOn:true,scarfOn:true,skin:'#e6b590'};
+  } else {
+    if(season==='winter') o={coat:'#e26b36',pants:'#2b3442',hat:'#f3b63f',scarf:'#f1e6d2',hatOn:true,scarfOn:true,skin:'#e2b28d'};
+    else if(season==='spring') o={coat:'#3f8d80',pants:'#374553',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e5b690'};
+    else if(season==='summer') o={coat:'#eee5d3',pants:'#617c92',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e8b992'};
+    else o={coat:'#c88b36',pants:'#3a3a40',hat:'#6e4b37',scarf:'#8f432f',hatOn:true,scarfOn:false,skin:'#e2b28d'};
+  }
   playerMats.coat.color.set(o.coat); playerMats.pants.color.set(o.pants); playerMats.hat.color.set(o.hat); playerMats.scarf.color.set(o.scarf); playerMats.skin.color.set(o.skin); playerMats.shoes.color.set('#24272b');
   playerHat.visible=o.hatOn; playerScarf.visible=o.scarfOn;
 }

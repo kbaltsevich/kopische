@@ -12,7 +12,7 @@ const page=await browser.newPage({ viewport:{width:W,height:H}, deviceScaleFacto
 const errors=[]; page.on('pageerror',e=>errors.push('PAGEERROR: '+e.message)); page.on('console',m=>{ if(m.type()==='error') errors.push(m.text()); });
 await page.goto(`http://127.0.0.1:${port}/index.html?${query}`, {waitUntil:'load', timeout:90000});
 await page.waitForFunction(()=>window.__K && window.__K.phase==='menu', null, {timeout:60000});
-await page.click('#btn-play'); await page.waitForTimeout(700);
+await page.click('#btn-play'); await page.waitForTimeout(350); if(await page.$('[data-gender="m"]')) await page.click('[data-gender="m"]'); await page.waitForTimeout(700);
 const shot=async(name)=>{ await page.screenshot({path:path.join(outDir,name+'.png')}); console.log('shot',name); };
 const stand=async(px,pz,tx,tz,pitch=0.2,dist=6.2)=>{ await page.evaluate(([px,pz,tx,tz,pitch,dist])=>{ const yaw=Math.atan2(-(tx-px),-(tz-pz)); __K.teleport(px,pz,yaw); __K.cam.pitch=pitch; __K.cam.targetDist=dist; __K.cam.curDist=dist; __K.cam.yaw=yaw; const p=__K.player; __K.cam.look.set(p.x,1.55,p.z); }, [px,pz,tx,tz,pitch,dist]); await page.waitForTimeout(600); };
 const poi=async(id)=>{ const p=await page.evaluate(id=>{const p=window.__K.W.pois.find(p=>p.id===id||p.mid===id);return p?{x:p.x,z:p.z}:null;},id); return p; };

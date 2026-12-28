@@ -148,6 +148,11 @@ kbd{display:inline-block;min-width:19px;padding:1px 5px;margin-right:2px;border-
 #lock-hint{position:absolute;left:50%;top:24px;transform:translateX(-50%);padding:8px 14px;border-radius:999px;font:600 11.5px/1 var(--font-b);color:#dce7f2;z-index:11;white-space:nowrap}
 #btn-pause{position:absolute;right:274px;top:66px;display:none;width:38px;height:38px;border-radius:50%;align-items:center;justify-content:center;color:#fff;pointer-events:auto}
 body.playing:not(.touch) #btn-pause{display:inline-flex}
+#btn-pause .ico-menu,#btn-pause .menu-label{display:none}
+body.touch #btn-pause .ico-pause{display:none}
+body.touch #btn-pause .ico-menu{display:block}
+body.touch #btn-pause .menu-label{display:inline}
+body.touch.playing #btn-pause{width:auto;padding:0 14px 0 10px;gap:4px;font:700 12px/1 var(--font-b);color:#fff}
 #btn-view{position:absolute;right:320px;top:66px;display:none;width:38px;height:38px;border-radius:50%;align-items:center;justify-content:center;color:#fff;pointer-events:auto}
 body.playing #btn-view{display:inline-flex}
 body.touch.playing #btn-view{right:auto;left:max(18px,env(safe-area-inset-left));top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 194px);width:40px;height:40px;background:rgba(10,16,25,.72);border:1px solid rgba(255,255,255,.2)}
@@ -165,7 +170,7 @@ body.touch #touch-controls{display:block}
 .tbtn.accent{background:linear-gradient(145deg,var(--gold-2),var(--gold));color:#1b1302;border-color:transparent}
 .tbtn.small{width:48px;height:48px;font-size:17px}
 .tbtn:active,.tbtn.pressed{transform:scale(.92);background:rgba(246,182,66,.28)}
-body.touch.playing #btn-pause{display:inline-flex;right:auto;left:max(18px,env(safe-area-inset-left));top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 148px);width:40px;height:40px;background:rgba(10,16,25,.72);border:1px solid rgba(255,255,255,.2)}
+body.touch.playing #btn-pause{display:inline-flex;right:auto;left:max(18px,env(safe-area-inset-left));top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 148px);width:auto;height:40px;padding:0 14px 0 10px;gap:4px;border-radius:999px;font:700 12px/1 var(--font-b);color:#fff;background:rgba(10,16,25,.78);border:1px solid rgba(255,255,255,.24);backdrop-filter:blur(12px)}
 
 /* ============ START SCREEN ============ */
 #start-screen{position:absolute;inset:0;z-index:40;overflow:hidden;opacity:1;transition:opacity .5s ease,visibility .5s}
@@ -264,6 +269,16 @@ body.touch.playing #btn-pause{display:inline-flex;right:auto;left:max(18px,env(s
 .mission-hero{padding:3px 0 4px}
 .mission-hero .big-reward{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(246,182,66,.22),rgba(246,182,66,.07));border:1px solid rgba(246,182,66,.4);font:800 18px/1 var(--font-h);color:var(--gold-2);margin:10px 0 14px}
 .reward-burst{font-size:34px;line-height:1;margin-bottom:8px}
+.char-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:4px}
+.char-card{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 16px 16px;border-radius:20px;background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));border:1px solid var(--line);color:#fff;pointer-events:auto;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease,background .2s ease}
+.char-card:hover{transform:translateY(-3px);border-color:rgba(246,182,66,.55);box-shadow:0 16px 34px rgba(0,0,0,.35)}
+.char-card.active{border-color:var(--gold);background:linear-gradient(160deg,rgba(246,182,66,.2),rgba(246,182,66,.04));box-shadow:0 0 0 1px rgba(246,182,66,.4),0 16px 34px rgba(0,0,0,.35)}
+.char-avatar{width:140px;height:170px;display:flex;align-items:flex-end;justify-content:center;margin-bottom:6px}
+.char-name{font:700 20px/1.1 var(--font-h);margin-bottom:6px}
+.char-desc{font:500 11.5px/1.5 var(--font-b);color:#aebdcc;min-height:54px;max-width:250px}
+.char-pick{margin-top:10px;padding:9px 20px;border-radius:999px;background:linear-gradient(135deg,var(--gold-2),var(--gold));color:#1b1302;font:800 12px/1 var(--font-b)}
+.char-card:not(.active) .char-pick{background:rgba(255,255,255,.1);color:#fff;border:1px solid var(--line)}
+@media (max-width:560px){.char-grid{gap:8px}.char-card{padding:12px 8px 12px;border-radius:16px}.char-avatar{width:106px;height:128px}.char-avatar svg{width:106px;height:128px}.char-name{font-size:15px}.char-desc{font-size:9.5px;line-height:1.4;min-height:54px}.char-pick{font-size:11px;padding:8px 14px}}
 .pause-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
 .pause-grid .btn-ghost,.pause-grid .btn-primary{width:100%;height:52px;border-radius:15px;font-size:13px}
 .pause-grid .span2{grid-column:span 2}
@@ -398,7 +413,7 @@ body.touch.playing #btn-pause{display:inline-flex;right:auto;left:max(18px,env(s
   #env-chip{display:none}#minimap-wrap{width:132px;height:132px;padding:5px}#minimap{width:122px;height:122px}#minimap-n{width:17px;height:17px;line-height:17px;font-size:9px;top:-4px}#btn-map-open{padding:4px 8px;font-size:9px;bottom:8px;right:-2px}
   #stick-zone{left:max(16px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));width:124px;height:124px}#stick-knob{width:46px;height:46px;margin:-23px 0 0 -23px}
   #touch-buttons{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));gap:6px 8px}.tbtn{width:52px;height:52px;font-size:15px}.tbtn.small{width:44px;height:44px;font-size:15px}
-  body.touch.playing #btn-pause{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 128px);width:36px;height:36px}
+  body.touch.playing #btn-pause{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 128px);width:auto;height:36px;padding:0 11px 0 8px;font-size:11px}
   body.touch.playing #btn-view{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 168px);width:36px;height:36px}
   #prompts{top:37%;bottom:auto;width:min(80vw,420px)}.prompt{font-size:10.5px;padding:6px 10px 6px 7px}.prompt small{display:none}
   #speedo{right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 112px);width:132px;padding:7px 10px 8px;border-radius:14px}#speed-val{font-size:26px}.speed-sub{font-size:9px;margin-top:2px}.speed-bar{margin-top:5px}
@@ -493,8 +508,10 @@ body.touch.playing #btn-pause{display:inline-flex;right:auto;left:max(18px,env(s
     </div>
 
     <div id="lock-hint" class="glass hidden">Кликните по сцене, чтобы вращать камеру мышью</div>
-    <button id="btn-pause" type="button" class="round-btn glass" title="Пауза (Esc)" aria-label="Пауза">
-      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+    <button id="btn-pause" type="button" class="round-btn glass" title="Меню / пауза (Esc)" aria-label="Меню">
+      <svg class="ico-pause" viewBox="0 0 24 24" width="20" height="20"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+      <svg class="ico-menu" viewBox="0 0 24 24" width="20" height="20"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <span class="menu-label">Меню</span>
     </button>
     <button id="btn-view" type="button" class="round-btn glass" title="Сменить вид: третий / первый (V)" aria-label="Сменить вид">
       <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4zm0-6.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z" fill="currentColor"/></svg>
@@ -3054,16 +3071,39 @@ function createHumanoid(opts={}){
   g.traverse(o=>{ if(o.isMesh && o.castShadow===undefined) o.castShadow=true; });
   return {group:g, parts:{torso,head,armL,armR,legL,legR,hat,scarf,hips,shoulders}, mats:{coat:torsoMat,pants:pantsMat,skin:skinMat,hair:hairMat,shoes:shoeMat,hat:hatMat,scarf:scarfMat}};
 }
+let playerHairLong=null;
 function initPlayer(){
   const h=createHumanoid({coat:'#e26b36',pants:'#2b3442',hat:'#f3b63f',scarf:'#f1e6d2'}); playerRoot=h.group; playerParts=h.parts; playerMats=h.mats; playerHat=h.parts.hat; playerScarf=h.parts.scarf; scene.add(playerRoot);
+  // long hair / ponytail for the female character
+  playerHairLong=new THREE.Group(); const hm=playerMats.hair;
+  const back=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),hm); back.scale.set(1.08,1.5,0.66); back.position.set(0,-0.13,-0.085); back.castShadow=true; playerHairLong.add(back);
+  for(const sx of [-1,1]){ const strand=new THREE.Mesh(new THREE.BoxGeometry(0.058,0.36,0.1),hm); strand.position.set(sx*0.148,-0.12,0.02); strand.rotation.z=sx*0.07; strand.castShadow=true; playerHairLong.add(strand); }
+  const tail=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),hm); tail.scale.set(0.82,2.5,0.82); tail.position.set(0,-0.47,-0.15); tail.rotation.x=0.28; tail.castShadow=true; playerHairLong.add(tail);
+  const tie=new THREE.Mesh(new THREE.TorusGeometry(0.062,0.022,6,12),playerMats.hat); tie.position.set(0,-0.33,-0.115); tie.rotation.x=1.1; playerHairLong.add(tie);
+  playerHairLong.visible=false; playerParts.head.add(playerHairLong);
   playerRoot.position.set(player.x,0,player.z); playerRoot.rotation.y=player.rot;
+  applyGender();
+}
+function applyGender(){
+  if(!playerParts) return; const female=state.gender==='f';
+  if(playerHairLong) playerHairLong.visible=female;
+  const P=playerParts; P.torso.scale.set(female?0.9:1,1,female?0.92:1); P.shoulders.scale.set(female?0.86:1,1,female?0.92:1); P.hips.scale.set(female?0.96:1,1,female?0.96:1);
+  P.armL.position.x=female?-0.272:-0.3; P.armR.position.x=female?0.272:0.3; P.legL.position.x=female?-0.105:-0.115; P.legR.position.x=female?0.105:0.115;
+  setPlayerOutfit(seasonState||'summer');
 }
 function setPlayerOutfit(season){
-  if(!playerMats) return; let o;
-  if(season==='winter') o={coat:'#e26b36',pants:'#2b3442',hat:'#f3b63f',scarf:'#f1e6d2',hatOn:true,scarfOn:true,skin:'#e2b28d'};
-  else if(season==='spring') o={coat:'#3f8d80',pants:'#374553',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e5b690'};
-  else if(season==='summer') o={coat:'#eee5d3',pants:'#617c92',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e8b992'};
-  else o={coat:'#c88b36',pants:'#3a3a40',hat:'#6e4b37',scarf:'#8f432f',hatOn:true,scarfOn:false,skin:'#e2b28d'};
+  if(!playerMats) return; const female=state.gender==='f'; let o;
+  if(female){
+    if(season==='winter') o={coat:'#d8506a',pants:'#333a4a',hat:'#f3ede2',scarf:'#f2b84b',hatOn:true,scarfOn:true,skin:'#e6b590'};
+    else if(season==='spring') o={coat:'#59a88f',pants:'#5b6f86',hat:'#f3ede2',scarf:'#f4e3d0',hatOn:false,scarfOn:false,skin:'#e9bb96'};
+    else if(season==='summer') o={coat:'#f3d6cf',pants:'#7d9bb5',hat:'#f3ede2',scarf:'#f4e3d0',hatOn:false,scarfOn:false,skin:'#edc09b'};
+    else o={coat:'#984b60',pants:'#303648',hat:'#e2bb63',scarf:'#dcc8a8',hatOn:true,scarfOn:true,skin:'#e6b590'};
+  } else {
+    if(season==='winter') o={coat:'#e26b36',pants:'#2b3442',hat:'#f3b63f',scarf:'#f1e6d2',hatOn:true,scarfOn:true,skin:'#e2b28d'};
+    else if(season==='spring') o={coat:'#3f8d80',pants:'#374553',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e5b690'};
+    else if(season==='summer') o={coat:'#eee5d3',pants:'#617c92',hat:'#e5b34a',scarf:'#e7dcc8',hatOn:false,scarfOn:false,skin:'#e8b992'};
+    else o={coat:'#c88b36',pants:'#3a3a40',hat:'#6e4b37',scarf:'#8f432f',hatOn:true,scarfOn:false,skin:'#e2b28d'};
+  }
   playerMats.coat.color.set(o.coat); playerMats.pants.color.set(o.pants); playerMats.hat.color.set(o.hat); playerMats.scarf.color.set(o.scarf); playerMats.skin.color.set(o.skin); playerMats.shoes.color.set('#24272b');
   playerHat.visible=o.hatOn; playerScarf.visible=o.scarfOn;
 }
@@ -3654,7 +3694,7 @@ function updateClockUI(now, solar){
 const SAVE_KEY = 'kopische-novaya-borovaya-save-v2';
 const SPAWN = { x:-360, z:-7 };
 const NOLOCK = URLP.get('nolock')==='1' || DEMO.noLock;
-const state = { money:300, missionIdx:0, stepIdx:0, items:{}, collected:new Set(), finished:false, planeBonus:false, started:false };
+const state = { money:300, missionIdx:0, stepIdx:0, items:{}, collected:new Set(), finished:false, planeBonus:false, started:false, gender:null };
 let currentPOI = null, currentCarIdx = -1, lastPromptKey = '';
 let lastInteractAt = -10, lastSaveAt = 0, lastAddrUpdate = 0, lastLocUpdate = 0, lastMiniUpdate = 0, lastBigMapDraw = 0;
 let missionMarkerTarget = null;
@@ -3760,13 +3800,14 @@ function updateHUDStats(){ const m=$('money'); if(m) m.textContent=fmtInt(state.
 function saveGame(){
   if(ui.phase==='loading') return;
   try {
-    const data={ v:2, money:state.money, missionIdx:state.missionIdx, stepIdx:state.stepIdx, items:state.items, collected:[...state.collected], finished:state.finished, planeBonus:state.planeBonus, started:state.started, pos:{x:Math.round(player.x*10)/10, z:Math.round(player.z*10)/10}, ts:Date.now() };
+    const data={ v:2, gender:state.gender, money:state.money, missionIdx:state.missionIdx, stepIdx:state.stepIdx, items:state.items, collected:[...state.collected], finished:state.finished, planeBonus:state.planeBonus, started:state.started, pos:{x:Math.round(player.x*10)/10, z:Math.round(player.z*10)/10}, ts:Date.now() };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data)); lastSaveAt=nowSec();
   } catch(e){}
 }
 function loadSave(){
   let d=null; try{ d=JSON.parse(localStorage.getItem(SAVE_KEY)||'null'); }catch(e){}
   if(!d || d.v!==2){ return; }
+  state.gender=(d.gender==='m'||d.gender==='f')?d.gender:null;
   state.money=Number.isFinite(d.money)?d.money:300; state.items=d.items||{}; state.collected=new Set(Array.isArray(d.collected)?d.collected:[]); state.finished=!!d.finished; state.planeBonus=!!d.planeBonus; state.started=!!d.started;
   if(state.finished){ state.missionIdx=MISSIONS.length; state.stepIdx=0; } else { state.missionIdx=clamp(Number(d.missionIdx)||0,0,MISSIONS.length-1); state.stepIdx=clamp(Number(d.stepIdx)||0,0,MISSIONS[state.missionIdx].steps.length-1); }
   if(d.pos && Number.isFinite(d.pos.x) && Number.isFinite(d.pos.z) && d.pos.x>PLAY.minX+5 && d.pos.x<PLAY.maxX-5 && d.pos.z>PLAY.minZ+5 && d.pos.z<PLAY.maxZ-5){ player.x=d.pos.x; player.z=d.pos.z; }
@@ -3778,7 +3819,7 @@ function resetGame(){
   ui.viewMode=0; if(cockpitGroup) cockpitGroup.visible=false; state.money=300; state.missionIdx=0; state.stepIdx=0; state.items={}; state.collected=new Set(); state.finished=false; state.planeBonus=false; state.started=false;
   player.x=SPAWN.x; player.z=SPAWN.z; player.y=0; player.vy=0; player.vx=0; player.vz=0; player.rot=Math.PI; resolveCircle(player,0.36); cam.yaw=0.24; cam.pitch=0.16; cam.targetDist=6.3; cam.curDist=6.6;
   for(const cm of collectibleMeshes){ cm.collected=false; cm.mesh.visible=true; }
-  updateMissionUI(); updateHUDStats(); saveGame();
+  applyGender(); updateMissionUI(); updateHUDStats(); saveGame();
 }
 
 // ---------- mission marker & collectibles ----------
@@ -3963,7 +4004,7 @@ function pauseHtml(){
   const now=getMinskNow(), s=SEASONS[seasonState];
   return `<div class="modal-head"><div><span class="eyebrow">ПАУЗА · ${s.label.toUpperCase()} · ${fmtClock(now.mins)}</span><h2 class="modal-title">Копище ждёт</h2><div class="modal-sub">${now.da} ${MONTHS_GEN[now.mo-1]}, ${WEEKDAYS[now.dow]} · время в Минске идёт своим ходом</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
   <div class="modal-body"><p>Прогресс сохраняется автоматически: миссии, покупки, самолётики и ваше местоположение.</p>
-  <div class="pause-grid"><button class="btn-primary span2" id="pm-resume">Продолжить игру</button><button class="btn-ghost" id="pm-map">Карта</button><button class="btn-ghost" id="pm-help">Как играть</button><button class="btn-ghost" id="pm-sound">Звук: ${AUDIO.muted?'выкл':'вкл'}</button><button class="btn-ghost" id="pm-about">Об игре и источниках</button><button class="btn-ghost" id="pm-restart">Начать заново</button></div></div>`;
+  <div class="pause-grid"><button class="btn-primary span2" id="pm-resume">Продолжить игру</button><button class="btn-ghost" id="pm-map">Карта</button><button class="btn-ghost" id="pm-character">Персонаж: ${state.gender==='f'?'Девушка':'Парень'}</button><button class="btn-ghost" id="pm-help">Как играть</button><button class="btn-ghost" id="pm-sound">Звук: ${AUDIO.muted?'выкл':'вкл'}</button><button class="btn-ghost" id="pm-about">Об игре и источниках</button><button class="btn-ghost" id="pm-restart">Начать заново</button></div></div>`;
 }
 function openPause(){
   if(ui.phase!=='playing' && ui.phase!=='paused') return;
@@ -3971,6 +4012,7 @@ function openPause(){
   openGameModal(pauseHtml(),{kind:'pause',dismissible:true,onClose:()=>resumeGame(),after:()=>{
     $('pm-resume').addEventListener('click',()=>{ sfx('click'); closeModal(); });
     $('pm-map').addEventListener('click',()=>{ sfx('click'); openMapModal(true); });
+    $('pm-character').addEventListener('click',()=>{ sfx('click'); openCharacterChooser(false); });
     $('pm-help').addEventListener('click',()=>{ sfx('click'); openHelpModal(true); });
     $('pm-about').addEventListener('click',()=>{ sfx('click'); openAboutModal(true); });
     $('pm-sound').addEventListener('click',()=>{ AUDIO.muted=!AUDIO.muted; if(AUDIO.master) AUDIO.master.gain.value=AUDIO.muted?0:0.55; $('pm-sound').textContent='Звук: '+(AUDIO.muted?'выкл':'вкл'); sfx('click'); });
@@ -4283,7 +4325,7 @@ function setupTouch(){
 // ---------- start screen / begin / pause button wiring ----------
 function setupUI(){
   initAddressOverlay();
-  $('btn-play').addEventListener('click',()=>{ sfx('click'); beginPlaying(); });
+  $('btn-play').addEventListener('click',()=>{ sfx('click'); handlePlayClick(); });
   $('btn-start-map').addEventListener('click',()=>{ sfx('click'); openMapModal(false); });
   $('btn-start-help').addEventListener('click',()=>{ sfx('click'); openHelpModal(false); });
   $('btn-map-open').addEventListener('click',()=>{ if(ui.phase==='playing'){ openMapModal(false); } });
@@ -4293,6 +4335,34 @@ function setupUI(){
   const setMissionCollapsed=(c,persist=true)=>{ if(!mt||!mc) return; mc.classList.toggle('collapsed',c); mt.setAttribute('aria-expanded',String(!c)); mt.setAttribute('aria-label',c?'Развернуть задание':'Свернуть задание'); if(persist){ try{ localStorage.setItem('kopische-mission-collapsed',c?'1':'0'); }catch(e){} } };
   if(mt){ mt.addEventListener('click',(e)=>{ e.stopPropagation(); setMissionCollapsed(!mc.classList.contains('collapsed')); sfx('click'); }); try{ if(localStorage.getItem('kopische-mission-collapsed')==='1') setMissionCollapsed(true,false); }catch(e){} }
 }
+// ---------- character selection (first launch / pause menu) ----------
+function handlePlayClick(){
+  audioInit(); if(AUDIO.ctx && AUDIO.ctx.state==='suspended') AUDIO.ctx.resume().catch(()=>{});
+  if(!state.gender){ openCharacterChooser(true); return; }
+  beginPlaying();
+}
+function characterAvatarSvg(kind){
+  const female=kind==='f';
+  return female
+    ? `<svg viewBox="0 0 140 170" width="140" height="170" aria-hidden="true"><ellipse cx="70" cy="158" rx="44" ry="8" fill="rgba(0,0,0,.35)"/><path d="M42 70c0-24 12-40 28-40s28 16 28 40l-4 38H46z" fill="#5a3d2b"/><rect x="52" y="122" width="15" height="34" rx="6" fill="#303648"/><rect x="73" y="122" width="15" height="34" rx="6" fill="#303648"/><rect x="48" y="150" width="23" height="10" rx="4" fill="#202328"/><rect x="69" y="150" width="23" height="10" rx="4" fill="#202328"/><path d="M46 84c8-8 40-8 48 0l6 48c-16 8-44 8-60 0z" fill="#d8506a"/><rect x="61" y="78" width="18" height="12" rx="5" fill="#e6b590"/><circle cx="70" cy="60" r="20" fill="#eec09a"/><path d="M48 58c0-18 10-28 22-28s22 10 22 28c-7-9-15-12-22-12s-15 3-22 12z" fill="#5a3d2b"/><path d="M70 30c9 0 17 6 19 16-8-3-15-4-22-2-4 1-8 1-12-1 4-8 9-13 15-13z" fill="#f3ede2"/><circle cx="70" cy="18" r="8" fill="#f3ede2"/><path d="M52 91l-9 35" stroke="#d8506a" stroke-width="12" stroke-linecap="round"/><path d="M88 91l9 35" stroke="#d8506a" stroke-width="12" stroke-linecap="round"/><circle cx="42" cy="130" r="6" fill="#eec09a"/><circle cx="98" cy="130" r="6" fill="#eec09a"/><path d="M48 97c14 6 30 6 44 0" stroke="#f2b84b" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`
+    : `<svg viewBox="0 0 140 170" width="140" height="170" aria-hidden="true"><ellipse cx="70" cy="158" rx="44" ry="8" fill="rgba(0,0,0,.35)"/><rect x="52" y="122" width="15" height="34" rx="6" fill="#2b3442"/><rect x="73" y="122" width="15" height="34" rx="6" fill="#2b3442"/><rect x="48" y="150" width="23" height="10" rx="4" fill="#202328"/><rect x="69" y="150" width="23" height="10" rx="4" fill="#202328"/><path d="M45 84c9-8 41-8 50 0l7 48c-18 8-46 8-64 0z" fill="#e26b36"/><rect x="61" y="78" width="18" height="12" rx="5" fill="#e2b28d"/><circle cx="70" cy="60" r="20" fill="#e7b58f"/><path d="M50 56c0-16 9-26 20-26s20 10 20 26c-6-7-13-9-20-9s-14 2-20 9z" fill="#4a3426"/><path d="M48 48c2-14 11-22 22-22s20 8 22 22c-8-5-14-7-22-7s-14 2-22 7z" fill="#f3b63f"/><circle cx="70" cy="22" r="7" fill="#fff5e0"/><path d="M51 91l-8 35" stroke="#e26b36" stroke-width="12" stroke-linecap="round"/><path d="M89 91l8 35" stroke="#e26b36" stroke-width="12" stroke-linecap="round"/><circle cx="43" cy="130" r="6" fill="#e2b28d"/><circle cx="97" cy="130" r="6" fill="#e2b28d"/><path d="M49 95c13 6 29 6 42 0" stroke="#f1e6d2" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`;
+}
+function openCharacterChooser(first=false){
+  const cur=state.gender;
+  const html=`<div class="modal-head"><div><span class="eyebrow">${first?'ПЕРВЫЙ ЗАПУСК':'ПЕРСОНАЖ'}</span><h2 class="modal-title">${first?'Кто вы в Копище?':'Выберите персонажа'}</h2><div class="modal-sub">${first?'Выберите парня или девушку — внешность, одежда по сезону и причёска будут соответствующими. Позже персонажа можно сменить в меню.':'Вы можете сменить персонажа в любой момент — прогресс, деньги и миссии сохранятся.'}</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
+  <div class="modal-body"><div class="char-grid">
+    <button class="char-card ${cur==='m'?'active':''}" data-gender="m" type="button"><div class="char-avatar">${characterAvatarSvg('m')}</div><div class="char-name">Парень</div><div class="char-desc">Тёплая куртка, кепка с помпоном, уверенный шаг. Классический герой Новой Боровой.</div><div class="char-pick">${cur==='m'?'Выбран':'Выбрать'}</div></button>
+    <button class="char-card ${cur==='f'?'active':''}" data-gender="f" type="button"><div class="char-avatar">${characterAvatarSvg('f')}</div><div class="char-name">Девушка</div><div class="char-desc">Длинные волосы и хвостик, яркое пальто, белая шапочка. Исследуйте Копище с новым образом.</div><div class="char-pick">${cur==='f'?'Выбрана':'Выбрать'}</div></button>
+  </div></div>`;
+  openGameModal(html,{kind:'character',size:'wide',dismissible:true,onClose: first ? ()=>{} : ()=>openPause(),after:()=>{ document.querySelectorAll('[data-gender]').forEach(b=>b.addEventListener('click',()=>selectCharacter(b.dataset.gender,first))); }});
+}
+function selectCharacter(g,first=false){
+  if(g!=='m'&&g!=='f') return; state.gender=g; applyGender(); saveGame(); sfx('ok');
+  showToast(g==='f'?'Выбрана героиня: девушка в ярком пальто':'Выбран герой: парень в тёплой куртке','gold',2200);
+  closeModal(true); ui.modal=null; ui.modalOpts=null; ui.modalKind='';
+  if(first){ if(ui.phase==='menu') beginPlaying(); } else { if(ui.phase==='paused') openPause(); else { ui.phase='playing'; resumeGame(); } }
+}
+
 function beginPlaying(){
   if(ui.phase!=='menu') return; audioInit(); if(AUDIO.ctx && AUDIO.ctx.state==='suspended') AUDIO.ctx.resume().catch(()=>{}); ui.phase='playing'; ui.started=true; lastInteractAt=nowSec()-2;
   const ss=$('start-screen'); ss.classList.add('closing'); setTimeout(()=>ss.classList.add('hidden'),620); $('hud').classList.remove('hidden'); document.body.classList.add('playing');
@@ -4362,7 +4432,7 @@ async function initGame(){
     const now0=getMinskNow(); applySeason(now0.season,true); updateEnvironment(true);
     buildStaticWorld();
     setLoading(78,'Физика, коллизии и уличная мебель'); await tick(12);
-    initColliders(); player.x=SPAWN.x; player.z=SPAWN.z; initPlayer(); initCockpit(); initParticles(); loadSave();
+    initColliders(); player.x=SPAWN.x; player.z=SPAWN.z; initPlayer(); initCockpit(); initParticles(); loadSave(); applyGender();
     { const tmp={x:player.x,z:player.z}; resolveCircle(tmp,0.4); player.x=tmp.x; player.z=tmp.z; if(!isFreeSpot(player.x,player.z,0.3)){ player.x=SPAWN.x; player.z=SPAWN.z; } }
     applySeason(seasonState,true);
     setLoading(84,'Автомобили, парковки и дорожное движение'); await tick(12);
