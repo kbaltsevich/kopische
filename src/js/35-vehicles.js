@@ -36,9 +36,16 @@ function initFleetMeshes(){
   AUDIO_CAR_LIGHTS_DIRTY=true;
 }
 let AUDIO_CAR_LIGHTS_DIRTY=true;
-const _carBaseM=new THREE.Matrix4(), _carTmpM=new THREE.Matrix4();
+const _carBaseM=new THREE.Matrix4(), _carTmpM=new THREE.Matrix4(), _carZeroM=new THREE.Matrix4().makeScale(0,0,0);
+let cockpitHiddenIdx=-1;
+function setCockpitHidden(i, hide){
+  if(!fleetMeshes||i<0) return;
+  if(hide){ cockpitHiddenIdx=i; updateCarInstance(i); }
+  else if(cockpitHiddenIdx===i){ cockpitHiddenIdx=-1; updateCarInstance(i); }
+}
 function updateCarInstance(i){
   const c=fleet[i], m=fleetMeshes; if(!m) return;
+  if(i===cockpitHiddenIdx){ m.body.setMatrixAt(i,_carZeroM); m.glass.setMatrixAt(i,_carZeroM); for(let w=0;w<4;w++) m.wheels.setMatrixAt(i*4+w,_carZeroM); for(let k=0;k<2;k++){ m.heads.setMatrixAt(i*2+k,_carZeroM); m.tails.setMatrixAt(i*2+k,_carZeroM); } m.body.instanceMatrix.needsUpdate=true; m.glass.instanceMatrix.needsUpdate=true; m.wheels.instanceMatrix.needsUpdate=true; m.heads.instanceMatrix.needsUpdate=true; m.tails.instanceMatrix.needsUpdate=true; return; }
   _carBaseM.makeRotationY(c.angle); _carBaseM.setPosition(c.x, 0, c.z);
   m.body.setMatrixAt(i,_carBaseM); m.glass.setMatrixAt(i,_carBaseM);
   for(let w=0;w<4;w++){ _carTmpM.multiplyMatrices(_carBaseM, carLocals.wheels[w]); m.wheels.setMatrixAt(i*4+w,_carTmpM); }

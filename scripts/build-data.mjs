@@ -6,7 +6,7 @@ import path from 'path';
 const RAW='research/raw/osm/osm/';
 const LAT0=53.9580, LON0=27.6650;
 const MLAT=111320, MLON=111320*Math.cos(LAT0*Math.PI/180);
-const PLAY={minX:-1660,maxX:1600,minZ:-1230,maxZ:1230};
+const PLAY={minX:-1700,maxX:1715,minZ:-1280,maxZ:1280};
 const EXT={minX:-1810,maxX:1740,minZ:-1330,maxZ:1330};
 const load=f=>JSON.parse(fs.readFileSync(RAW+f,'utf8')).elements;
 const r1=v=>Math.round(v*10)/10;
@@ -148,6 +148,12 @@ for(const b of rawB){
   let theme='',roof='flat',roofColor='#3d4145',accent=false,base='grey';
   if(kind==='apartment'){
     let pi=APT_WEIGHTS[dh%APT_WEIGHTS.length];
+    // facade palettes follow the real Yandex street panoramas for the main streets
+    if(/Авиационная|Михаила Миля|Братьев Райт|Леонардо/.test(street)) pi=[0,1,4,3,6,11,2][dh%7];
+    else if(/Лопатина/.test(street)) pi=[2,3,12,13,5,11][dh%6];
+    else if(/Гинтовта/.test(street)) pi=[8,2,4,1,6][dh%5];
+    else if(/Городская|Городецкая|Тикоцкого/.test(street)) pi=[1,4,5,7,11][dh%5];
+    else if(/Небесная/.test(street)) pi=[0,3,6,8,1][dh%5];
     if(/форрест|forest/i.test(name)) pi=0;
     const pal=APT_PALETTES[pi]; theme=pal[0]; base=pal[3]; accent=true;
     roofColor=['#3f4348','#4b4f55','#55585c'][dh%3];
@@ -316,6 +322,64 @@ for(const e of rawL){
   const rec={c,p:pts,a:Math.round(ar),n:cleanPlace(t['name:ru']||t.name||''),...extra};
   land.push(rec);
 }
+// ---------------------------------------------------------------------------
+//  Satellite-derived dense forest cover (reference: Esri World Imagery screenshot)
+//  OSM forest polygons in this area are outdated/incomplete (e.g. the big pine forest
+//  along Lopatina is missing), so we replace them with a classified tree-cover mask.
+// ---------------------------------------------------------------------------
+for(let i=land.length-1;i>=0;i--) if(land[i].c==='forest') land.splice(i,1);
+try {
+  const FM=JSON.parse(fs.readFileSync('research/forest-mask.json','utf8').replace(/^\uFEFF/,''));
+  const cellSet=new Set(FM.cells.map(c=>c[0]+'_'+c[1]));
+  const cw=(FM.world.x1-FM.world.x0)*FM.cellPx/FM.imageW, ch=(FM.world.z1-FM.world.z0)*FM.cellPx/FM.imageH;
+  const cellX0=cx=>FM.world.x0+cx*cw, cellZ0=cy=>FM.world.z0+cy*ch;
+  const waterPolysForForest=land.filter(l=>l.c==='water').map(l=>l.p);
+  function cellUsable(cx,cy){
+    const x0=cellX0(cx), z0=cellZ0(cy), x1=x0+cw, z1=z0+ch, mx=(x0+x1)/2, mz=(z0+z1)/2;
+    if(x1<-1900||x0>1950||z1<-1500||z0>1500) return false;
+    // no buildings in the cell (houses, garages, village yards, etc.)
+    const gx0=Math.floor((x0-8)/BG), gx1=Math.floor((x1+8)/BG), gz0=Math.floor((z0-8)/BG), gz1=Math.floor((z1+8)/BG); const seen=new Set();
+    for(let gx=gx0;gx<=gx1;gx++) for(let gz=gz0;gz<=gz1;gz++){ const a=bGrid.get(gx+','+gz); if(!a) continue; for(const bi of a){ if(seen.has(bi)) continue; seen.add(bi); const b=buildings[bi]; if(b.k==='canopy') continue; const bb=b.bb; if(bb[0]<x1+6&&bb[2]>x0-6&&bb[1]<z1+6&&bb[3]>z0-6){ // precise enough: centroid or bbox overlap
+        // if forest cell shares only a tiny corner with a big bbox, require centroid/edge proximity
+        const cxb=Math.max(x0,Math.min((bb[0]+bb[2])/2,x1)), czb=Math.max(z0,Math.min((bb[1]+bb[3])/2,z1)); const d=Math.hypot(((bb[0]+bb[2])/2)-cxb,((bb[1]+bb[3])/2)-czb); if(d<Math.max(bb[2]-bb[0],bb[3]-bb[1])*0.5+5) return false; } } }
+    // no water
+    for(const p of waterPolysForForest){ const bb=bbox(p); if(bb[2]<x0||bb[0]>x1||bb[3]<z0||bb[1]>z1) continue; if(pointInPoly(mx,mz,p)) return false; }
+    // no motor roads / wide clearings crossing the cell
+    const samples=[[x0+5,z0+5],[x1-5,z0+5],[x1-5,z1-5],[x0+5,z1-5],[mx,mz],[mx,z0+4],[mx,z1-4],[x0+4,mz],[x1-4,mz]];
+    for(const [sx,sz] of samples){ const rr=distToRoads(sx,sz,null,0); if(rr.seg){ const wide=['trunk','primary','secondary','tertiary','residential','unclassified','service','footway','path','cycleway'].includes(rr.seg.c); if(wide && rr.d < (rr.seg.c==='footway'||rr.seg.c==='path'||rr.seg.c==='cycleway'?7:rr.seg.w/2+7)) return false; } }
+    return true;
+  }
+  const usable=new Set();
+  for(const key of cellSet){ const [cx,cy]=key.split('_').map(Number); if(cellUsable(cx,cy)) usable.add(key); }
+  // Pine forest belt along Lopatina street (as seen on satellite views; add free cells within 140 m of the street)
+  const lopSegs=[]; for(const r of roads){ if(streets[r.s]?.n!=='улица Лопатина') continue; for(let i=1;i<r.p.length;i++){ if(r.p[i][0]>180&&r.p[i][0]<1500) lopSegs.push([r.p[i-1],r.p[i]]); } }
+  const noForestPolys=land.filter(l=>['pitch','playground','track','dog_park','fitness','sports_centre','education','water','cemetery'].includes(l.c)&&l.p&&l.p.length>2).map(l=>l.p);
+  function pointBlockedLop(x,z){
+    for(const bi of buildingsNear(x,z,4)){ const b=buildings[bi]; if(b.k==='canopy'||b.k==='shed') continue; if(x>b.bb[0]-3&&x<b.bb[2]+3&&z>b.bb[1]-3&&z<b.bb[3]+3&&pointInPoly(x,z,b.p)) return true; }
+    for(const p of noForestPolys){ const bb=bbox(p); if(x<bb[0]||x>bb[2]||z<bb[1]||z>bb[3]) continue; if(pointInPoly(x,z,p)) return true; }
+    return false;
+  }
+  function cellUsableLop(cx,cy){
+    const x0=cellX0(cx), z0=cellZ0(cy), x1=x0+cw, z1=z0+ch;
+    for(const fx of [0.14,0.5,0.86]) for(const fz of [0.14,0.5,0.86]){ const x=x0+cw*fx, z=z0+ch*fz; if(pointBlockedLop(x,z)) return false; }
+    const mx=x0+cw/2, mz=z0+ch/2; for(const [sx,sz] of [[x0+6,z0+6],[x1-6,z0+6],[x1-6,z1-6],[x0+6,z1-6],[mx,mz]]){ const rr=distToRoads(sx,sz,null,0); if(rr.seg && ['trunk','primary','secondary','tertiary','residential','unclassified'].includes(rr.seg.c) && rr.d<rr.seg.w/2+4) return false; if(rr.seg && rr.seg.c==='service' && rr.d<4.5) return false; }
+    return true;
+  }
+  for(let cy=0;cy<FM.rows;cy++) for(let cx=0;cx<FM.cols;cx++){ const key=cx+'_'+cy; if(usable.has(key)) continue; const px=cellX0(cx)+cw/2, pz=cellZ0(cy)+ch/2; if(px<-1550||px>1420||pz<-1100||pz>1100) continue;
+    let md=1e9; for(const [a,b] of lopSegs){ const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1; let t=((px-a[0])*dx+(pz-a[1])*dz)/l2; t=clamp(t,0,1); md=Math.min(md,Math.hypot(px-(a[0]+dx*t),pz-(a[1]+dz*t))); }
+    if(md<140 && cellUsableLop(cx,cy)) usable.add(key);
+  }
+  // merge horizontally adjacent cells into row runs
+  let rectCount=0, forestArea=0; const cols=FM.cols, rows=FM.rows;
+  for(let cy=0;cy<rows;cy++){
+    let cx=0; while(cx<cols){ if(!usable.has(cx+'_'+cy)){ cx++; continue; } let c2=cx; while(c2+1<cols && usable.has((c2+1)+'_'+cy)) c2++;
+      const x0=Math.round(cellX0(cx)*10)/10, x1=Math.round(cellX0(c2+1)*10)/10, z0=Math.round(cellZ0(cy)*10)/10, z1=Math.round(cellZ0(cy+1)*10)/10;
+      const midX=(x0+x1)/2; const east=midX>700; land.push({c:'forest',p:[[x0,z0],[x1,z0],[x1,z1],[x0,z1]],a:Math.round((x1-x0)*(z1-z0)),n:'',lt:east?'mixed':'broadleaved'}); rectCount++; forestArea+=(x1-x0)*(z1-z0); cx=c2+1;
+    }
+  }
+  console.log('satellite forest: usable cells',usable.size,'runs',rectCount,'area',Math.round(forestArea/10000)+' ha');
+} catch(err){ console.error('forest mask failed', err.message); }
+
 // parking polygons from POIs (amenity=parking ways with geometry)
 const rawP=load('pois.json');
 const parkings=[];
@@ -397,7 +461,21 @@ const curatedExtra=[
  {name:'Гиппо',cat:'shop',ll:[27.658522,53.960628],kind:'supermarket',addr:'Авиационная ул., 33'},
  {name:'Varka',cat:'cafe',ll:[27.662894,53.95909],kind:'cafe',cuisine:'кофе',addr:'Авиационная ул., 17'},
  {name:'Brioche',cat:'cafe',ll:[27.6603,53.9579],kind:'cafe',cuisine:'выпечка',addr:'ул. Леонардо да Винчи, 2'},
- {name:'Кофейня 22',cat:'cafe',ll:[27.6591,53.9535],kind:'cafe',cuisine:'кофе',addr:'Кедровый квартал'}
+ {name:'Кофейня 22',cat:'cafe',ll:[27.6591,53.9535],kind:'cafe',cuisine:'кофе',addr:'Кедровый квартал'},
+ {name:'Корица',cat:'cafe',ll:[27.67266,53.962073],kind:'cafe',cuisine:'выпечка, кофе',addr:'ул. Николая Михайлашева, 1'},
+ {name:'Виновница',cat:'cafe',ll:[27.663003,53.958709],kind:'cafe',cuisine:'кофе, десерты',addr:'Авиационная ул., 15'},
+ {name:'Тьерри',cat:'cafe',ll:[27.661122,53.957986],kind:'cafe',cuisine:'кофе, круассаны',addr:'ул. Михаила Миля, 4'},
+ {name:'Пицца Темпо',cat:'cafe',ll:[27.661814,53.956375],kind:'restaurant',cuisine:'пицца, итальянская',addr:'Небесная ул., 10'},
+ {name:'Grill Manero',cat:'cafe',ll:[27.654267,53.959814],kind:'fast_food',cuisine:'бургеры, гриль',addr:'Пилотная ул., 10'},
+ {name:'Melt',cat:'cafe',ll:[27.659043,53.96518],kind:'cafe',cuisine:'кофе, завтраки',addr:'ул. Николая Камова, 7А'},
+ {name:'Spatkanne',cat:'cafe',ll:[27.66299,53.960772],kind:'cafe',cuisine:'завтраки',addr:'Авиационная ул., 10'},
+ {name:'Кулёк',cat:'cafe',ll:[27.657313,53.960873],kind:'cafe',cuisine:'кофе с собой',addr:'Авиационная ул., 57Б'},
+ {name:'Coffee Embassy',cat:'cafe',ll:[27.659146,53.954976],kind:'cafe',cuisine:'кофе',addr:'ул. Михаила Миля, 9'},
+ {name:'Параграф',cat:'cafe',ll:[27.660349,53.958314],kind:'cafe',cuisine:'кофе, книги',addr:'ул. Михаила Миля, 4'},
+ {name:'Mousse kids',cat:'cafe',ll:[27.660435,53.963943],kind:'cafe',cuisine:'детское кафе',addr:'Авиационная ул., 16'},
+ {name:'Кто все эти люди?',cat:'cafe',ll:[27.658379,53.960544],kind:'cafe',cuisine:'кофе',addr:'Авиационная ул., 31'},
+ {name:'PilliGreen',cat:'cafe',ll:[27.661691,53.956565],kind:'cafe',cuisine:'веганское кафе',addr:'Небесная ул., 10'},
+ {name:'Кофебулочная breadbutter',cat:'cafe',ll:[27.667011,53.952424],kind:'bakery',cuisine:'выпечка, кофе',addr:'ул. Леонардо да Винчи, 2'}
 ];
 for(const ce of curatedExtra){
   const [x,z]=proj(ce.ll[0],ce.ll[1]); if(!inExt(x,z))continue;
@@ -464,19 +542,56 @@ const landmarks=[
  lm('school1','Средняя школа №1','landmark','school',267,342,'Авиационная ул., 2','Первая средняя школа деревни Копище.'),
  lm('private_sector','Старое Копище: частный сектор','landmark','village',494,-938,'улицы Лесная, Криничная, Южная','Северная часть Копища: десятки частных домов с садами, огородами, теплицами и хозяйственными постройками. Здесь деревня сохранила деревенский уклад рядом с высотками Новой Боровой.'),
  lm('lopatina','Улица Лопатина','landmark','street',738,-160,'ул. Лопатина','Одна из старейших улиц Копища: тянется от Новой Боровой мимо церкви Благовещения и частных домов на юго-восток.'),
+ lm('airfield','Бывший аэродром Боровая','landmark','airfield',-1080,420,'западная окраина Копище, у лесопарка','В 1934 году здесь был основан аэроклуб ДОСААФ: все желающие могли прыгнуть с парашютом и полетать на самолётах. Позже на аэродроме открылся первый в Беларуси Музей авиационной техники (сейчас он находится в Липках). Сегодня это место вновь провожает в небо — уже в 13-й миссии игры.'),
 ];
 // normalize landmarks: push out of buildings if needed
 for(const l of landmarks){if(pointInBuilding(l.x,l.z,0)>=0){const q=pushOutOfBuildings(l.x,l.z,2.5);l.x=q[0];l.z=q[1];}}
-// remove generic OSM POIs that duplicate curated landmarks (same school, fountain, church, mural...)
+// ---------------------------------------------------------------------------
+//  All known street art, murals, sculptures and installations
+//  (OSM artwork nodes + Yandex Maps + newbor.by / Wikimedia Commons references)
+// ---------------------------------------------------------------------------
+const artDefs=[
+ {id:'art_giraffe',name:'Жёлтый жираф',sub:'giraffe',x:-33,z:-128,addr:'квартал Форрест',desc:'Ярко-жёлтая скульптура жирафа — один из самых узнаваемых арт-объектов Новой Боровой.'},
+ {id:'art_forrest',name:'Арт-объект ForRest',sub:'forrest',x:107,z:-99,addr:'квартал Форрест',desc:'Пространственная композиция у входа в квартал Форрест, рядом со скульптурой «Лось».'},
+ {id:'art_constitution',name:'Конституция Новой Боровой',sub:'book',x:112,z:-93,addr:'квартал Форрест',desc:'Арт-объект в виде раскрытой книги — «Конституция Новой Боровой».'},
+ {id:'art_light',name:'«Меняем свет»',sub:'light',x:-57,z:-64,addr:'квартал Форрест',desc:'Световая инсталляция, меняющая настроение двора в зависимости от времени суток.'},
+ {id:'art_plane',name:'Скульптура «Самолёт»',sub:'plane',x:-188,z:-365,addr:'Авиа-квартал',desc:'Самолёт на постаменте в Авиа-квартале — напоминание об аэроклубе и бывшем аэродроме Боровая.'},
+ {id:'art_lamp',name:'Настольная лампа',sub:'lamp',x:-381,z:-683,addr:'лесопарк на северо-западе',desc:'Гигантская настольная лампа посреди зелёной зоны — сюрреалистичный арт-объект района.'},
+ {id:'art_up',name:'«Уверх»',sub:'up',x:-356,z:-725,addr:'северо-западный лесопарк',desc:'Стремительная скульптура-стрелка, устремлённая вверх.'},
+ {id:'art_snails',name:'«Улитки»',sub:'snail',x:34,z:-598,addr:'квартал Северное сияние',desc:'Семейство больших улиток, «ползущих» по газону.'},
+ {id:'art_chess',name:'Шахматная доска',sub:'chess',x:68,z:472,addr:'площадь Кедрового квартала',desc:'Гигантская уличная шахматная доска с фигурами — играть могут все желающие.'},
+ {id:'art_112',name:'Мурал «112. Помощь рядом»',sub:'mural112',x:362,z:758,addr:'Кедровый квартал',desc:'Мурал, посвящённый спасателям и службе 112.'},
+ {id:'art_newbor',name:'Арт-объект «Новая Боровая»',sub:'signnew',x:101,z:666,addr:'Кедровый квартал',desc:'Объёмные буквы с названием района — любимое место для фотографий.'},
+ {id:'art_village',name:'Арт-объект «Деревня Копище»',sub:'villagesign',x:507,z:881,addr:'южная окраина Копище',desc:'Деревянный указатель старой деревни Копище.'},
+ {id:'art_stone',name:'Памятный камень',sub:'stone',x:442,z:772,addr:'Кедровый квартал',desc:'Памятный камень в честь основания и развития Копища.'},
+ {id:'art_chernobyl',name:'Аллея памяти жертвам Чернобыля',sub:'alley',x:386,z:1026,addr:'южная часть района',desc:'Мемориальная аллея, посвящённая ликвидаторам и жертвам Чернобыльской катастрофы.'},
+ {id:'art_officer',name:'Памятник Неизвестному офицеру',sub:'bust',x:-66,z:-719,addr:'у братской могилы',desc:'Бюст Неизвестному офицеру времён Великой Отечественной войны.'},
+ {id:'art_racer',name:'Памятник погибшему автогонщику',sub:'racer',x:1031,z:-552,addr:'восточная окраина',desc:'Памятный знак на месте трассы, где проходили автомобильные соревнования.'},
+ {id:'art_plaque',name:'Памятная доска В. М. Гинтовту',sub:'plaque',x:1513,z:454,addr:'ул. Гинтовта',desc:'Мемориальная доска в честь лётчика, Героя Советского Союза Викентия Гинтовта.'},
+ {id:'art_landscape',name:'Мурал «Пейзаж»',sub:'mural_landscape',x:1685,z:310,addr:'восточная часть района',desc:'Крупный фасадный мурал с пейзажем.'},
+ {id:'art_field',name:'Мурал «Поле»',sub:'mural_field',x:1552,z:575,addr:'восточная часть района',desc:'Мурал с бескрайним полем.'},
+ {id:'art_river',name:'Мурал «Река»',sub:'mural_river',x:1549,z:583,addr:'восточная часть района',desc:'Мурал с рекой, продолжающий серию природных образов.'},
+ {id:'art_cheburashka',name:'Мозаика «Чебурашка»',sub:'mosaic',x:-1637,z:646,addr:'западная окраина',desc:'Мозаичное панно с Чебурашкой — находка для внимательных исследователей.'},
+ {id:'art_yellowline',name:'«Жёлтая линия»',sub:'mural_yellow',x:-43,z:656,addr:'ул. Леонардо да Винчи, 3',desc:'Жёлтая линия-мурал, «обмотавшая» гипермаркет «Соседи»: яркий пример паблик-арта Новой Боровой.'},
+ {id:'art_thermometer',name:'Дом с градусником',sub:'mural_thermo',x:-56,z:516,addr:'Небесная ул., 1/2',desc:'Мурал-термометр на торце дома — один из любимых сюжетов для фото.'},
+ {id:'art_pinkpaint',name:'Инсталляция «Розовая краска»',sub:'paintcan',x:-438,z:78,addr:'АРТ-квартал',desc:'Огромная банка с розовой краской, которая «стекает» по фасаду паркинга и «выливается» на асфальт — символ АРТ-квартала.'},
+];
+const artworks=artDefs.map(a=>{
+  let x=a.x,z=a.z; const wall=/^mural|^mosaic|^plaque/.test(a.sub)||a.sub==='signnew';
+  if(!wall){ const q=pushOutOfBuildings(x,z,1.9); x=q[0]; z=q[1]; }
+  return {id:a.id,name:a.name,cat:'art',sub:a.sub,x:r1(x),z:r1(z),addr:a.addr,desc:a.desc,landmark:1,art:1};
+});
+// remove generic OSM POIs that duplicate curated landmarks and artworks
 const cleanPois=poisFinal.filter(p=>{
+  if(p.cat==='art') return false; // all artwork POIs are curated in artDefs
   for(const l of landmarks){ if(Math.hypot(p.x-l.x,p.z-l.z)<16 && (['school','clinic','art'].includes(p.cat)||/школ|костёл|церков|фонтан|мемориал|мурал|скульптур|озер|лопат/i.test(p.name))) return false; }
   return true;
 });
-// combine POIs + landmarks for lookup; mark mission POIs with stable ids
+// combine POIs + landmarks + artworks for lookup; mark mission POIs with stable ids
 function findPoiBy(re){return cleanPois.find(p=>re.test(p.name));}
 const missionIds={prosta_kava:findPoiBy(/^Prosta Kava/i), gippo:findPoiBy(/^Гиппо/i)||findPoiBy(/^Gippo/i)};
 for(const [mid,p] of Object.entries(missionIds)){ if(p){p.mid=mid;} }
-const allPois=[...cleanPois.map((p,i)=>({...p,id:'p'+(i+1),landmark:0})),...landmarks];
+const allPois=[...cleanPois.map((p,i)=>({...p,id:'p'+(i+1),landmark:0})),...landmarks,...artworks];
 // collectibles (paper planes): 12 scenic spots, pushed out of buildings
 const collectibleSeeds=[
  ['main_square',-367,-28],['kostel',60,150],['propeller',propSpot[0],propSpot[1]],['los',106,-114],['memorial',-103,-731],
@@ -495,7 +610,7 @@ for(const [id,sx,sz] of collectibleSeeds){
 const rawT=load('trees.json');
 const trees=[]; const treeKey=new Set(); const TR=7;
 const treeGrid=new Map();
-const LANDMARK_CLEAR=[[-367,-28,22],[86,110,8],[769,539,8],[-103,-731,9],[59,460,12],[-496,-298,10],[106,-114,5],[-11,377,5],[267,342,6],[494,-938,8],[738,-160,5]];
+const LANDMARK_CLEAR=[[-367,-28,22],[86,110,8],[769,539,8],[-103,-731,9],[59,460,12],[-496,-298,10],[106,-114,5],[-11,377,5],[267,342,6],[494,-938,8],[738,-160,5],[-1080,420,58],[-1007,446,24],[-1153,394,24]];
 function canPlaceTree(x,z,clear=2.6,allowForest=true){
  if(!inExt(x,z))return false;
  for(const zn of LANDMARK_CLEAR){ if(Math.hypot(x-zn[0],z-zn[1])<zn[2]) return false; }
@@ -517,18 +632,24 @@ for(const e of rawT){ if(e.type!=='node')continue; const [x,z]=proj(e.lon,e.lat)
 const waterPolys=land.filter(l=>l.c==='water').map(l=>l.p);
 function inWater(x,z){for(const p of waterPolys){const bb=bbox(p);if(x<bb[0]||x>bb[2]||z<bb[1]||z>bb[3])continue;if(pointInPoly(x,z,p))return true;}return false;}
 function inPolyOf(l,x,z){if(!l._bb)l._bb=bbox(l.p);const b=l._bb;if(x<b[0]||x>b[2]||z<b[1]||z>b[3])return false;return pointInPoly(x,z,l.p);}
-// forest scatter
+// forest scatter over the satellite-derived dense tree cover (rows merged into strips)
+let _fc=0,_fb=0,_fw=0,_fr=0,_fh=0;
 for(const l of land){
- if(l.c!=='forest')continue; if(l.a<700)continue;
- const [x0,z0,x1,z1]=bbox(l.p); const conifer=l.lt==='needleleaved'||(!l.lt&&hash(l.p[0].join()+l.n)%3===0); const step=conifer?11.5:12.5;
- for(let gx=x0+4;gx<x1;gx+=step)for(let gz=z0+4;gz<z1;gz+=step){
-   const h=hash('f'+Math.round(gx)+'_'+Math.round(gz));
-   const x=gx+(h%100)/100*step*0.75, z=gz+((h>>8)%100)/100*step*0.75;
-   if(!inPolyOf(l,x,z))continue; if(inWater(x,z))continue; if((h>>16)%100<12)continue;
-   if(!canPlaceTree(x,z,3.0))continue;
-   const ty=conifer?((h>>4)%10<8?'conifer':'deciduous'):((h>>5)%20===0?'conifer':'deciduous');
-   if(trees.length>=3900)break;
-   addTree(x,z,ty,0.85+((h>>12)%50)/100,true);
+ if(l.c!=='forest')continue;
+ const [x0,z0,x1,z1]=bbox(l.p); if(x1<x0+2)continue; const cl=centroid(l.p); const east=cl[0]>680; const step=east?9.6:10.4; const coniferProb=east?0.55:0.3;
+ let rowCount=0;
+ for(let gx=x0+5;gx<x1;gx+=step){
+   const gzStart=z0+Math.max(4,((z1-z0)-step*0.5)/2), gzEnd=z1-4;
+   for(let gz=gzStart;gz<=gzEnd;gz+=step){
+     const h=hash('f'+Math.round(gx*10)+'_'+Math.round(gz*10));
+     const x=gx+((h%100)/100-0.5)*step*0.72, z=gz+(((h>>>8)%100)/100-0.5)*step*0.72; _fc++;
+     if(x<x0+2||x>x1-2||z<z0+2||z>z1-2){_fb++;continue;} if(inWater(x,z)){_fw++;continue;} if((h>>>16)%100<8){_fh++;continue;}
+     if(!canPlaceTree(x,z,2.9)){_fr++;continue;}
+     const conifer=((h>>>4)%100)/100<coniferProb; const blossom=false;
+     if(trees.length>=9200)break;
+     addTree(x,z,conifer?'conifer':(blossom?'blossom':'deciduous'),1.0+((h>>>12)%46)/100,true); rowCount++;
+   }
+   if(trees.length>=9200)break;
  }
 }
 // park + central green scatter (curated zones: parks, around boulevard, modern district)
@@ -537,29 +658,29 @@ for(const l of greenPolys){
  const [x0,z0,x1,z1]=bbox(l.p); const step=l.c==='cemetery'?15:13;
  for(let gx=x0+6;gx<x1;gx+=step)for(let gz=z0+6;gz<z1;gz+=step){
    const h=hash('g'+Math.round(gx)+'_'+Math.round(gz)); if((h%100)<38)continue;
-   const x=gx+(h%97)/97*step*0.8,z=gz+((h>>7)%97)/97*step*0.8;
+   const x=gx+(h%97)/97*step*0.8,z=gz+((h>>>7)%97)/97*step*0.8;
    if(!inPolyOf(l,x,z))continue; if(inWater(x,z))continue;
    // avoid pitches/playgrounds/tracks inside
    let bad=false; for(const s of land){if(['pitch','playground','track','fitness','dog_park'].includes(s.c)&&s.a>20&&inPolyOf(s,x,z)&&pointInPoly(x,z,shrinkPoly(s.p,1)))bad=true;}
    if(bad)continue;
    if(!canPlaceTree(x,z,4.0))continue;
-   const ty=(h>>3)%17===0?'conifer':((h>>5)%13===0?'blossom':'deciduous');
-   if(trees.length>=4300)break;
-   addTree(x,z,ty,0.85+((h>>11)%45)/100,true);
+   const ty=(h>>>3)%17===0?'conifer':((h>>>5)%13===0?'blossom':'deciduous');
+   if(trees.length>=9400)break;
+   addTree(x,z,ty,0.85+((h>>>11)%45)/100,true);
  }
 }
 function shrinkPoly(p,d){const c=centroid(p);return p.map(q=>{const dx=c[0]-q[0],dz=c[1]-q[1],l=Math.hypot(dx,dz)||1;const m=Math.min(l*0.5,d);return [q[0]+dx/l*m,q[1]+dz/l*m];});}
 // courtyard trees near residential buildings (within 750m of center)
-for(let i=0;i<buildings.length&&trees.length<5000;i++){
+for(let i=0;i<buildings.length&&trees.length<9600;i++){
  const b=buildings[i]; if(!['apartment','townhouse','house','school','kindergarten'].includes(b.k))continue;
  if(Math.hypot(b.c[0],b.c[1])>820)continue;
  const nTries=b.k==='apartment'?6:(b.k==='house'||b.k==='townhouse'?2:4);
  for(let k=0;k<nTries;k++){
-  const h=hash('b'+b.id+'_'+k); const ang=(h%360)*Math.PI/180; const dist=Math.max(b.bb[2]-b.bb[0],b.bb[3]-b.bb[1])*0.5+4+((h>>9)%90)/10;
+  const h=hash('b'+b.id+'_'+k); const ang=(h%360)*Math.PI/180; const dist=Math.max(b.bb[2]-b.bb[0],b.bb[3]-b.bb[1])*0.5+4+((h>>>9)%90)/10;
   const x=b.c[0]+Math.cos(ang)*dist,z=b.c[1]+Math.sin(ang)*dist;
   if(!canPlaceTree(x,z,5.2))continue; if(inWater(x,z))continue;
-  const ty=(h>>4)%19===0?'conifer':((h>>6)%14===0?'blossom':'deciduous');
-  addTree(x,z,ty,0.8+((h>>12)%40)/100,true);
+  const ty=(h>>>4)%19===0?'conifer':((h>>>6)%14===0?'blossom':'deciduous');
+  addTree(x,z,ty,0.8+((h>>>12)%40)/100,true);
  }
 }
 // street trees along main streets
@@ -571,16 +692,16 @@ for(const r of roads){
   const a=r.p[i-1],b=r.p[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]); if(L<0.5)continue;
   const nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L;
   let d=carry;
-  while(d<L){ const h=hash('s'+r.id+'_'+i+'_'+Math.round(d*3)); const side=(Math.round((d+carry)/14)%2)?1:-1; const off=r.w/2+3.4+((h>>4)%8)/10;
+  while(d<L){ const h=hash('s'+r.id+'_'+i+'_'+Math.round(d*3)); const side=(Math.round((d+carry)/14)%2)?1:-1; const off=r.w/2+3.4+((h>>>4)%8)/10;
    const x=a[0]+(b[0]-a[0])*d/L+nx*side*off, z=a[1]+(b[1]-a[1])*d/L+nz*side*off;
-   if((h>>7)%100<35&&canPlaceTree(x,z,7.0)&&!inWater(x,z)) addTree(x,z,(h>>3)%16===0?'conifer':'deciduous',0.75+((h>>11)%35)/100,true);
-   d+=13+((h>>9)%8);
+   if((h>>>7)%100<35&&canPlaceTree(x,z,7.0)&&!inWater(x,z)) addTree(x,z,(h>>>3)%16===0?'conifer':'deciduous',0.75+((h>>>11)%35)/100,true);
+   d+=13+((h>>>9)%8);
   }
   carry=d-L;
  }
 }
 // cap trees
-if(trees.length>5200) trees.length=5200;
+if(trees.length>10200) trees.length=10200;
 
 // ============================================================
 // 6. QUARTERS (from newbor.by genplan) + meta
@@ -638,7 +759,7 @@ for(const b of buildings){
  for(let bi=0;bi<bedCount;bi++){
    // choose offset along width on side +v or -v (garden is a 7.5 x 2.6 m strip)
    const sideV=(gate===1?-1:1)*(gate===3?-1:1); // away from gate if gate on v side
-   const sgn=(gate===1||gate===3)?sideV:((h>>3)%2?1:-1);
+   const sgn=(gate===1||gate===3)?sideV:((h>>>3)%2?1:-1);
    const u0=(-hw+1.6+bi*7.8), u1=Math.min(hw-1.2,u0+6.2); if(u1-u0<3.2)continue;
    const v0=sgn>0?o.hd*0.1:-hd+0.9, v1=sgn>0?hd-0.9:-o.hd*0.1;
    if(gate===1&&sgn>0)continue; if(gate===3&&sgn<0)continue;

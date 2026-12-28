@@ -3,8 +3,45 @@
 // ============================================================================
 const colliders = []; const colliderGrid = new Map(); const COL_CELL = 24;
 let playerRoot, playerParts, playerMats, playerHat, playerScarf;
-const player = { x:-380, z:-18, y:0, vy:0, rot:Math.PI, vx:0, vz:0, grounded:true, inCar:false, carIdx:-1, phase:0, speed:0, moving:false, lastBoundaryToast:0 };
+const player = { x:-380, z:-18, y:0, vy:0, rot:Math.PI, vx:0, vz:0, grounded:true, inCar:false, inFlight:false, carIdx:-1, phase:0, speed:0, moving:false, lastBoundaryToast:0 };
 const cam = { yaw:0.24, pitch:0.16, dist:6.3, targetDist:6.3, curDist:6.3, look:new THREE.Vector3(), fov:58, menuT:0, shake:0 };
+let cockpitGroup=null, cockpitWheel=null, cockpitTilt=null;
+function initCockpit(){
+  cockpitGroup=new THREE.Group(); cockpitGroup.visible=false; camera.add(cockpitGroup);
+  const das=matColor('#1f2329',.75,.15); das.emissive=new THREE.Color('#0d1015'); das.emissiveIntensity=.5;
+  const leather=matColor('#26292e',.6,.25); leather.emissive=new THREE.Color('#14161a'); leather.emissiveIntensity=.55;
+  const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=false; m.receiveShadow=false; cockpitGroup.add(m); return m; };
+  // dashboard + instrument cluster
+  add(new THREE.BoxGeometry(1.65,0.3,0.55),das,0,-0.36,-0.62,0.08); add(new THREE.BoxGeometry(1.7,0.07,0.42),matColor('#2b3037',.7,.1),0,-0.205,-0.55,0.06);
+  add(new THREE.BoxGeometry(1.62,0.05,0.04),matColor('#4a515a',.5,.3),0,-0.255,-0.70);
+  add(new THREE.BoxGeometry(0.52,0.16,0.035),matColor('#11151a',.4,.2),0,-0.285,-0.585,0.06);
+  const dialMat=new THREE.MeshBasicMaterial({color:'#7fe1ff',toneMapped:false}); const dialMat2=new THREE.MeshBasicMaterial({color:'#ffd36a',toneMapped:false});
+  for(const [dx,mat] of [[-0.14,dialMat],[0.14,dialMat2]]){ const d=new THREE.Mesh(new THREE.CircleGeometry(0.05,18),mat); d.position.set(dx,-0.283,-0.563); d.rotation.x=-0.03; cockpitGroup.add(d); }
+  // A-pillars and roof line
+  add(new THREE.BoxGeometry(0.075,0.9,0.08),das,-0.82,-0.02,-0.66,0.05,0.18,0.28); add(new THREE.BoxGeometry(0.075,0.9,0.08),das,0.82,-0.02,-0.66,0.05,-0.18,-0.28);
+  add(new THREE.BoxGeometry(1.75,0.075,0.1),das,0,0.29,-0.68,-0.08);
+  // steering wheel with hands and sleeves
+  cockpitWheel=new THREE.Group(); cockpitWheel.position.set(0,-0.205,-0.52); cockpitGroup.add(cockpitWheel);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.195,0.03,12,30),leather); rim.castShadow=false; cockpitWheel.add(rim);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.06,0.05,14),leather); hub.rotation.x=Math.PI/2; hub.position.z=0.0; cockpitWheel.add(hub);
+  for(const a of [0,2.1,-2.1]){ const sp=new THREE.Mesh(new THREE.BoxGeometry(0.038,0.17,0.03),leather); sp.geometry=new THREE.BoxGeometry(0.038,0.17,0.03); sp.position.set(Math.sin(a)*0.09,Math.cos(a)*0.075,-0.005); sp.rotation.z=-a; cockpitWheel.add(sp); }
+  const skin=playerMats.skin, coat=playerMats.coat;
+  for(const s of [-1,1]){
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(0.062,10,8),skin); hand.scale.set(1.15,0.95,0.85); hand.position.set(s*0.178,0.01,0.03); cockpitWheel.add(hand);
+    const fingers=new THREE.Mesh(new THREE.BoxGeometry(0.085,0.085,0.075),skin); fingers.position.set(s*0.182,0.0,0.075); fingers.rotation.z=s*0.25; cockpitWheel.add(fingers);
+    const sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.115,0.62,0.11),coat); sleeve.position.set(s*0.245,-0.31,0.16); sleeve.rotation.set(-0.9,0, s*0.28); cockpitWheel.add(sleeve);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.078,0.09,10),coat); cuff.position.set(s*0.205,-0.085,0.085); cuff.rotation.set(-0.75,0,s*0.22); cockpitWheel.add(cuff);
+  }
+  cockpitTilt=new THREE.Group(); // reserved for subtle dashboard bounce
+}
+function toggleView(){
+  if(player.inFlight) return;
+  ui.viewMode = ui.viewMode===1 ? 0 : 1;
+  if(ui.viewMode===1){ cam.pitch=0.03; playerRoot.visible=!player.inCar; showToast('Вид от первого лица'+(player.inCar?': вы за рулём':' (V — вернуть третий вид)'),'cyan',2000); }
+  else { cam.pitch=0.18; playerRoot.visible=!player.inCar; showToast('Вид от третьего лица','',1800); }
+  if(cockpitGroup) cockpitGroup.visible = ui.viewMode===1 && player.inCar && !player.inFlight;
+  sfx('click');
+}
 
 // ---------- colliders & collision resolution ----------
 function initColliders(){
@@ -96,7 +133,7 @@ function setPlayerOutfit(season){
 // ---------- player update ----------
 function updatePlayer(dt){
   const k=input.keys; const p=player;
-  if(p.inCar){ playerRoot.visible=false; return; } playerRoot.visible=true;
+  if(p.inCar){ playerRoot.visible=false; return; } if(p.inFlight) return; playerRoot.visible = ui.viewMode!==1;
   const fwd=(k.KeyW||k.ArrowUp?1:0)-(k.KeyS||k.ArrowDown?1:0) + (-input.stickY);
   const strafe=(k.KeyD||k.ArrowRight?1:0)-(k.KeyA||k.ArrowLeft?1:0) + input.stickX;
   const sprint=!!(k.ShiftLeft||k.ShiftRight||input.sprintTouch);
@@ -118,10 +155,12 @@ function updatePlayer(dt){
   }
   // push out of static/AI cars
   if(typeof fleet!=='undefined') for(let i=0;i<fleet.length;i++){ const r=fleet[i]; if(r.type==='player') continue; const ddx=p.x-r.x, ddz=p.z-r.z; const dd=Math.hypot(ddx,ddz); if(dd<1.35&&Math.abs(p.y)<2){ const nx=dd>0.001?ddx/dd:1, nz=dd>0.001?ddz/dd:0; p.x=r.x+nx*1.35; p.z=r.z+nz*1.35; } }
-  if(p.moving){ const tr=Math.atan2(p.vx,p.vz); p.rot=lerpAngle(p.rot,tr,1-Math.exp(-dt*12)); p.phase+=sp*dt*(sprint?2.35:2.55); }
+  if(ui.viewMode===1){ p.rot=cam.yaw+Math.PI; if(p.moving) p.phase+=sp*dt*(sprint?2.35:2.55); }
+  else if(p.moving){ const tr=Math.atan2(p.vx,p.vz); p.rot=lerpAngle(p.rot,tr,1-Math.exp(-dt*12)); p.phase+=sp*dt*(sprint?2.35:2.55); }
   const amp=clamp(sp/3.1,0,1.5)*(sprint?0.95:0.55);
   const sw=Math.sin(p.phase), cw=Math.cos(p.phase);
   const P=playerParts;
+  if(ui.viewMode===1){ playerRoot.position.set(p.x,p.y,p.z); playerRoot.rotation.set(0,p.rot,0); return; }
   if(!p.grounded){ P.legL.rotation.x=lerp(P.legL.rotation.x,-0.55,0.2); P.legR.rotation.x=lerp(P.legR.rotation.x,0.35,0.2); P.armL.rotation.x=lerp(P.armL.rotation.x,-1.1,0.2); P.armR.rotation.x=lerp(P.armR.rotation.x,-0.6,0.2); }
   else { const targetL=sw*amp, targetR=-sw*amp; P.legL.rotation.x=lerp(P.legL.rotation.x,targetL,1-Math.exp(-dt*18)); P.legR.rotation.x=lerp(P.legR.rotation.x,targetR,1-Math.exp(-dt*18)); P.armL.rotation.x=lerp(P.armL.rotation.x,-sw*amp*0.85,1-Math.exp(-dt*16)); P.armR.rotation.x=lerp(P.armR.rotation.x,sw*amp*0.85,1-Math.exp(-dt*16)); }
   P.armL.rotation.z=0.06+Math.abs(sw)*0.04; P.armR.rotation.z=-0.06-Math.abs(sw)*0.04;
@@ -144,20 +183,44 @@ function updateCamera(dt){
     skyMesh.position.copy(camera.position);
     return;
   }
-  if(ui.phase!=='playing' && ui.phase!=='paused'){ return; }
+  if(ui.phase!=='playing' && ui.phase!=='paused'){ if(typeof cockpitHiddenIdx!=='undefined' && cockpitHiddenIdx>=0) setCockpitHidden(cockpitHiddenIdx,false); return; }
+  if(player.inFlight && typeof flight!=='undefined' && flight.active){ if(cockpitGroup) cockpitGroup.visible=false; if(cockpitHiddenIdx>=0) setCockpitHidden(cockpitHiddenIdx,false); updateFlightCamera(dt); return; }
+  const inCockpit = ui.viewMode===1 && player.inCar && player.carIdx>=0 && !!fleet[player.carIdx];
+  if(typeof cockpitHiddenIdx!=='undefined'){ if(inCockpit){ if(cockpitHiddenIdx!==player.carIdx) setCockpitHidden(player.carIdx,true); } else if(cockpitHiddenIdx>=0) setCockpitHidden(cockpitHiddenIdx,false); }
+  const setFov=(want)=>{ cam.fov=lerp(cam.fov,want,1-Math.exp(-dt*5)); if(Math.abs(camera.fov-cam.fov)>0.02){ camera.fov=cam.fov; camera.updateProjectionMatrix(); } };
+  // ---- first-person walking (V) ----
+  if(ui.viewMode===1 && !player.inCar){
+    if(cockpitGroup) cockpitGroup.visible=false;
+    cam.pitch=clamp(cam.pitch,-1.1,1.1);
+    const bob=Math.sin(player.phase*2.0)*0.028*clamp(player.speed/4,0,1)+Math.sin(nowSec()*1.7)*0.006; const eye=player.y+1.62+bob;
+    const k=1-Math.exp(-dt*26); camera.position.x=lerp(camera.position.x,player.x,k); camera.position.y=lerp(camera.position.y,eye,k); camera.position.z=lerp(camera.position.z,player.z,k);
+    camera.rotation.order='YXZ'; camera.rotation.set(-cam.pitch, cam.yaw, 0);
+    cam.look.set(player.x,eye,player.z); setFov(70); skyMesh.position.copy(camera.position); return;
+  }
+  // ---- first-person cockpit while driving (V): steering wheel and hands ----
+  if(ui.viewMode===1 && player.inCar && player.carIdx>=0 && fleet[player.carIdx]){
+    const c=fleet[player.carIdx]; if(cockpitGroup) cockpitGroup.visible=true; if(cockpitWheel) cockpitWheel.rotation.z=-c.steer*2.6;
+    const ca=Math.cos(c.angle), sa=Math.sin(c.angle); const lx=-0.16, lz=-0.35; const px=c.x+lx*ca+lz*sa, pz=c.z-lx*sa+lz*ca;
+    const shake=Math.sin(performance.now()*0.045)*0.006*clamp(Math.abs(c.speed)/14,0,1); const eyeY=1.335+shake;
+    camera.position.set(px,eyeY,pz); camera.rotation.order='YXZ'; camera.rotation.set(-0.055, c.angle-Math.PI/2, -c.steer*0.045);
+    cam.look.set(px+Math.cos(c.angle)*10, eyeY, pz-Math.sin(c.angle)*10); setFov(68+clamp(Math.abs(c.speed)/28,0,1)*9); skyMesh.position.copy(camera.position); return;
+  }
+  if(cockpitGroup) cockpitGroup.visible=false;
   let tx,ty,tz, wantDist, wantPitch;
   if(player.inCar && player.carIdx>=0 && fleet[player.carIdx]){
-    const c=fleet[player.carIdx]; tx=c.x; ty=1.25; tz=c.z; wantDist=10.4; wantPitch=0.235;
-    const targetYaw=-c.angle-Math.PI/2; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*2.6));
-    cam.targetDist=clamp(input.wheel?cam.targetDist+input.wheel*0.02:wantDist, 6.2, 15.5); if(!input.wheel) cam.targetDist=lerp(cam.targetDist, wantDist, 1-Math.exp(-dt*2.2)); cam.pitch=lerp(cam.pitch,wantPitch,1-Math.exp(-dt*2.2));
+    const c=fleet[player.carIdx]; tx=c.x; ty=1.35; tz=c.z; wantDist=10.6; wantPitch=0.235;
+    const targetYaw=-c.angle-Math.PI/2; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*8.5)); // camera is ALWAYS behind the car
+    cam.targetDist=clamp(input.wheel?cam.targetDist+input.wheel*1.2:wantDist, 6.2, 15.5); if(!input.wheel) cam.targetDist=lerp(cam.targetDist, wantDist, 1-Math.exp(-dt*3.2)); cam.pitch=lerp(cam.pitch,wantPitch,1-Math.exp(-dt*6.5));
   } else {
-    tx=player.x; ty=player.y+1.55+(player.yOffset||0); tz=player.z; wantDist=5.7; wantPitch=0.23;
+    tx=player.x; ty=player.y+1.55+(player.yOffset||0); tz=player.z; wantDist=5.7;
     if(input.wheel) cam.targetDist=clamp(cam.targetDist+input.wheel*0.004, 2.6, 12.5); cam.targetDist=clamp(cam.targetDist,2.6,12.5);
     cam.pitch=clamp(cam.pitch, -0.12, 1.15);
+    // walking: the camera is ALWAYS behind the character's back
+    if(player.moving){ const targetYaw=player.rot+Math.PI; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*6.5)); }
+    cam.look.set(tx,ty,tz);
   }
-  input.wheel=0;
+  if(input.wheel) input.wheel=0;
   cam.curDist=lerp(cam.curDist, cam.targetDist, 1-Math.exp(-dt*8));
-  const lookTarget=new THREE.Vector3(tx,ty,tz);
   const cp=Math.cos(cam.pitch), sp=Math.sin(cam.pitch);
   const ox=Math.sin(cam.yaw)*cp, oy=sp, oz=Math.cos(cam.yaw)*cp;
   // camera wall collision: shorten if blocked
@@ -175,8 +238,7 @@ function updateCamera(dt){
   camera.lookAt(cam.look);
   // dynamic FOV while driving fast
   const spd=player.inCar && fleet[player.carIdx] ? Math.abs(fleet[player.carIdx].speed) : 0;
-  const wantFov=58 + (player.inCar ? clamp(spd/27,0,1)*6 : 0);
-  cam.fov=lerp(cam.fov,wantFov,1-Math.exp(-dt*4)); if(Math.abs(camera.fov-cam.fov)>0.02){ camera.fov=cam.fov; camera.updateProjectionMatrix(); }
+  setFov(58 + (player.inCar ? clamp(spd/27,0,1)*6 : 0));
   skyMesh.position.copy(camera.position);
 }
 

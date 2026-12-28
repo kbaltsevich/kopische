@@ -1,6 +1,6 @@
 // Visual tour: loads the built game, begins play, visits key POIs and saves screenshots.
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { createRequire } from 'module';
-const require=createRequire('C:/Users/kanst/AppData/Local/Temp/opencode/tools/'); const { chromium }=require('playwright-core');
+const require=createRequire(process.env.PLAYWRIGHT_CORE_PATH || 'C:/Users/kanst/AppData/Local/Temp/opencode/tools/'); const { chromium }=require('playwright-core');
 const root=process.cwd(); const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript','.json':'application/json','.css':'text/css','.png':'image/png','.jpg':'image/jpeg'};
 const server=http.createServer((req,res)=>{ let p=decodeURIComponent(req.url.split('?')[0]); if(p==='/')p='/index.html'; const fp=path.join(root,p); if(!fp.startsWith(root)||!fs.existsSync(fp)){res.writeHead(404);res.end('nf');return;} res.writeHead(200,{'Content-Type':mime[path.extname(fp)]||'application/octet-stream'}); fs.createReadStream(fp).pipe(res); });
 await new Promise(r=>server.listen(0,'127.0.0.1',r)); const port=server.address().port;
@@ -31,6 +31,13 @@ await stand(752,-128,722,-248,0.18,6.4); await shot('private_lopatina');
 { const l=await page.evaluate(()=>{const p=window.__K.W.pois.find(p=>p.id==='lake');return [p.x,p.z];}); await stand(l[0]-14,l[1]-6,l[0]+18,l[1]+18,0.12,7); await shot('lake'); }
 { const k=await poi('gippo'); await stand(k.x-22,k.z+10,k.x,k.z,0.18,6.5); await shot('gippo'); }
 { const p=await page.evaluate(()=>{const p=window.__K.W.pois.find(p=>p.mid==='prosta_kava')||window.__K.W.pois.find(p=>/Prosta Kava/i.test(p.name));return [p.x,p.z];}); await stand(p[0]-12,p[1]+10,p[0],p[1],0.18,6.2); await shot('prosta_kava'); }
+// forest along Lopatina and artworks / airfield
+await stand(752,-140,860,-110,0.14,7); await shot('forest_lopatina');
+await stand(770,300,850,260,0.14,7); await shot('forest_south');
+await stand(-1060,468,-1080,420,0.14,8); await shot('airfield');
+await stand(-168,-338,-188,-365,0.15,6); await shot('art_plane');
+await stand(-20,-110,-33,-128,0.15,6); await shot('art_giraffe');
+await stand(78,492,68,472,0.2,6.5); await shot('art_chess');
 await page.evaluate(()=>__K.openMap()); await page.waitForTimeout(650); await shot('map');
 console.log('errors:', errors.slice(0,8));
 await browser.close(); server.close();

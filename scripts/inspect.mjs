@@ -1,5 +1,5 @@
 import fs from 'fs';
-const dir='research/osm/';
+const dir='research/raw/osm/osm/';
 const load=f=>JSON.parse(fs.readFileSync(dir+f,'utf8')).elements;
 const roads=load('roads.json'), land=load('land.json'), pois=load('pois.json'), buildings=load('buildings.json');
 const lat0=53.958, lon0=27.665, mLat=111320, mLon=111320*Math.cos(lat0*Math.PI/180);

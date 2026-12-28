@@ -202,11 +202,11 @@ function addBalconies(b, pts, fh, ob){
 function buildSigns(){
   const cats=new Set(['cafe','shop','pharmacy','bank','post','clinic','sport']);
   const perB={}; let count=0;
-  const cands=W.pois.filter(p=>!p.landmark && cats.has(p.cat) && p.bid>=0 && p.x>-1050 && p.x<1050 && p.z>-1000 && p.z<1000).sort((a,b)=>(b.prio||0)-(a.prio||0));
+  const cands=W.pois.filter(p=>!p.landmark && cats.has(p.cat) && p.bid>=0 && p.x>PLAY.minX+40 && p.x<PLAY.maxX-40 && p.z>PLAY.minZ+40 && p.z<PLAY.maxZ-40).sort((a,b)=>(b.prio||0)-(a.prio||0));
   const palette={cafe:['#2c2118','#f4c56a','☕'],shop:['#173a2c','#f1f5ec','🛒'],pharmacy:['#f3f7f3','#2e8b57','✚'],bank:['#142c4a','#f2d17a','◎'],post:['#1c4f94','#ffffff','✉'],clinic:['#eef6f6','#277e86','✚'],sport:['#1a2b3d','#8fe3d9','▲']};
   for(const p of cands){
-    if(count>=46) break; const b=W.buildings[p.bid]; if(!b||b.k==='church') continue;
-    if(perB[b.id]>=2) continue;
+    if(count>=96) break; const b=W.buildings[p.bid]; if(!b||b.k==='church') continue;
+    if(perB[b.id]>=3) continue;
     const pts=b.p; let area2=signedArea2(pts); let sgn=area2>0?-1:1; // for clockwise (neg) outward = (-dz,dx)
     // choose nearest point on any edge to POI
     let best=1e9, bi=0, bt=0, bmx=0, bmz=0;
@@ -290,13 +290,13 @@ function buildTrees(){
   const list=W.trees; const dec=[], con=[];
   list.forEach((t,i)=>{ (t[2]==='conifer'?con:dec).push(i); });
   const trunkGeo=new THREE.CylinderGeometry(0.13,0.22,1,6); trunkGeo.translate(0,0.5,0);
-  const blobGeo=new THREE.IcosahedronGeometry(1,1); const coneGeo=new THREE.ConeGeometry(1,1,8); coneGeo.translate(0,0.5,0);
+  const blobGeo=new THREE.IcosahedronGeometry(1,1), blobGeoLo=new THREE.IcosahedronGeometry(1,0); const coneGeo=new THREE.ConeGeometry(1,1,8); coneGeo.translate(0,0.5,0);
   const trunkMat=new THREE.MeshStandardMaterial({color:'#5b4a3a',roughness:.95});
   const leafMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.88,metalness:0,flatShading:true});
   const conMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.9,metalness:0,flatShading:true});
   const snowMat=new THREE.MeshStandardMaterial({color:'#eef4fa',roughness:.92,metalness:0,flatShading:true});
   const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,list.length); trunks.castShadow=true; trunks.receiveShadow=true;
-  const decLayers=[0,1,2].map(()=>{ const m=new THREE.InstancedMesh(blobGeo,leafMat,dec.length); m.castShadow=true; m.receiveShadow=false; return m; });
+  const decLayers=[0,1,2].map((l)=>{ const m=new THREE.InstancedMesh(l===0?blobGeo:blobGeoLo,leafMat,dec.length); m.castShadow=true; m.receiveShadow=false; return m; });
   const conLayers=[0,1].map(()=>{ const m=new THREE.InstancedMesh(coneGeo,conMat,con.length); m.castShadow=true; m.receiveShadow=false; return m; });
   const snowDec=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),snowMat,dec.length); snowDec.castShadow=false; snowDec.visible=false;
   const snowCon=new THREE.InstancedMesh(coneGeo,snowMat,con.length); snowCon.castShadow=false; snowCon.visible=false;
@@ -591,9 +591,12 @@ function buildLandmarksAndExtras(){
       case 'sculpture': if(l.id==='los') buildLos(l); else buildSobaka(l); break;
       case 'playground': buildPropeller(l); break;
       case 'mural': buildMural(l, l.id==='vitruvian'?'vitruvian':'nebo'); break;
+      case 'airfield': buildAirfield(l); break;
       default: break;
     }
   }
+  buildAllArtworks();
+  initHolidayDecor();
 }
 
 // ---------- mission marker & collectibles ----------

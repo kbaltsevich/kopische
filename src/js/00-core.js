@@ -86,8 +86,8 @@ function fmtDateRu(p){ return `${p.da} ${MONTHS_GEN[p.mo-1]}, ${WEEKDAYS[p.dow]}
 // ---------- UI state ----------
 const ui = {
   phase:'loading', modal:null, modalOpts:null, modalReturn:null,
-  touch: (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints>0),
-  pointerLocked:false, started:false, hudReady:false, selectedMissionHint:0
+  touch: (new URLSearchParams(location.search).get('touch')==='1') || (window.matchMedia && matchMedia('(pointer: coarse)').matches) || ('ontouchstart' in window && navigator.maxTouchPoints>0),
+  pointerLocked:false, started:false, hudReady:false, selectedMissionHint:0, viewMode:0, mapOpen:false, mapKind:'', expectUnlock:false
 };
 if(ui.touch) document.body.classList.add('touch');
 
@@ -113,8 +113,8 @@ function openModal(html, opts={}){
   ui.modalOpts = opts;
   root.innerHTML = `<div class="modal ${opts.size||''}" role="document">${html}</div>`;
   root.classList.remove('hidden');
-  ui.modal = root.firstElementChild;
-  root.onclick = (e)=>{ if(e.target===root && opts.dismissible!==false) closeModal(); };
+  ui.modal = root.firstElementChild; ui.modalOpenedAt = performance.now();
+  root.onclick = (e)=>{ if(e.target===root && opts.dismissible!==false && performance.now()-ui.modalOpenedAt>350) closeModal(); };
   root.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal()));
   if(ui.phase==='playing') { input.keys = Object.create(null); hidePrompts(); }
   return ui.modal;

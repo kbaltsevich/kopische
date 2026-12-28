@@ -106,10 +106,10 @@ function updateEnvironment(force=false){
 function updateClockUI(now, solar){
   const t=fmtClock(now.mins), sunTxt=`☀ ${fmtClock(solar.sunrise)} – ${fmtClock(solar.sunset)}`;
   const et=$('env-time'); if(et) et.textContent=t;
-  const ed=$('env-date'); if(ed) ed.textContent=`${now.da} ${MONTHS_GEN[now.mo-1]}`;
+  const ed=$('env-date'); if(ed) ed.textContent = HOLIDAY.active ? `${now.da} ${MONTHS_GEN[now.mo-1]} · ${HOLIDAY.newYear?'🎄 Новый год':'🎄 Святки'}` : `${now.da} ${MONTHS_GEN[now.mo-1]}`;
   const es=$('env-sun'); if(es) es.textContent=sunTxt;
   const st=$('start-time'); if(st) st.textContent=t;
-  const sd=$('start-date'); if(sd) sd.textContent=`${now.da} ${MONTHS_GEN[now.mo-1]}, ${WEEKDAYS[now.dow]}`;
+  const sd=$('start-date'); if(sd) sd.textContent = HOLIDAY.active ? `${now.da} ${MONTHS_GEN[now.mo-1]}, ${WEEKDAYS[now.dow]} · 🎄` : `${now.da} ${MONTHS_GEN[now.mo-1]}, ${WEEKDAYS[now.dow]}`;
   const ss=$('start-sun'); if(ss) ss.textContent=`${fmtClock(solar.sunrise)} – ${fmtClock(solar.sunset)}`;
   // "сейчас" badge only when running in real-time mode
   const live=$('start-credit-live'); if(live) live.textContent = DEMO.enabled ? '● ДЕМО-ВРЕМЯ' : '● LIVE · реальное время в Минске';

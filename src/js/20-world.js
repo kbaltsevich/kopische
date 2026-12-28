@@ -480,7 +480,7 @@ function addLampsAlong(r, lamps, major){
     while(d<L){
       const bx=a[0]+dx*d, bz=a[1]+dz*d; const rx=-dz, rz=dx; const off=r.w/2+1.75;
       const px=bx+rx*side*off, pz=bz+rz*side*off;
-      if(!pointInBuildingFast(px,pz,0.5)){
+      if(pointInBuildingFast(px,pz,0.5)<0){
         const ang=Math.atan2(-dz,dx); // local +x along road, local +z = right
         addBox('lampPole', px, 3.9, pz, 0.17, 7.8, 0.17, ang, 1);
         addBox('lampPole', px- rx*side*0.9, 7.72, pz- rz*side*0.9, 0.11, 0.11, 1.9, ang, 1); // arm toward road
@@ -499,6 +499,7 @@ function addLampsAlong(r, lamps, major){
   }
 }
 function buildLampPools(lamps){
+  window.__lampCount = lamps.length; window.__lampPositions = lamps;
   if(!lamps.length) return;
   const geo=new THREE.PlaneGeometry(1,1); geo.rotateX(-Math.PI/2);
   const mat=MATS.lampGlow; mat.depthWrite=false; mat.fog=true;
@@ -506,7 +507,7 @@ function buildLampPools(lamps){
   const m=new THREE.Matrix4(), q=new THREE.Quaternion(), p=new THREE.Vector3(), s=new THREE.Vector3();
   lamps.forEach((l,i)=>{ p.set(l[0], 0.071, l[1]); s.set(15,1,15); q.identity(); m.compose(p,q,s); lampPoolMesh.setMatrixAt(i,m); });
   lampPoolMesh.instanceMatrix.needsUpdate=true; lampPoolMesh.renderOrder=3; lampPoolMesh.frustumCulled=false; scene.add(lampPoolMesh);
-  window.__lampCount = lamps.length;
+  window.__lampCount = lamps.length; window.__lampPositions = lamps;
 }
 
 // ---------- simple fast building lookup while constructing (before colliders) ----------

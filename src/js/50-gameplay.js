@@ -56,10 +56,26 @@ const MISSIONS = [
   { id:'kedr', title:'Кедровый квартал', desc:'Отправляйтесь на юг, к фонтану в Кедровом квартале, а затем найдите мурал «Витрувианский человек» на улице Леонардо да Винчи.', reward:260,
     steps:[{target:'fountain', action:'visit', label:'Посетите фонтан в Кедровом квартале', btn:'Посмотреть фонтан'}, {target:'vitruvian', action:'visit', label:'Найдите мурал «Витрувианский человек»', btn:'Рассмотреть мурал'}],
     doneText:'Фонтан, муралы и арт-объекты — часть концепции «города в лесу», где искусство живёт прямо во дворах.' },
-  { id:'lake', title:'Озеро за лесом', desc:'Финал прогулки — Копыщанское озеро на востоке. Доезжайте до него, оставьте машину и выйдите к воде.', reward:500,
+  { id:'lake', title:'Озеро за лесом', desc:'Копыщанское озеро на востоке — тихое место на опушке. Доезжайте до него, оставьте машину и выйдите к воде.', reward:500,
     steps:[{target:'lake', action:'visit', label:'Дойдите до Копыщанского озера', btn:'Полюбоваться озером'}],
-    doneText:'Вы исследовали всё Копище — от Новой Боровой до старой деревни и лесного озера. Теперь это ваша территория.' }
+    doneText:'Лесное озеро позади, но это ещё не всё: впереди — искусство во дворах, старые улицы и небо над Копищем.' },
+  { id:'art_walk', title:'Арт-прогулка', desc:'Новая Боровая — это музей под открытым небом. Найдите жёлтого жирафа в квартале Форрест и световую инсталляцию «Меняем свет».', reward:160,
+    steps:[{target:'art_giraffe', action:'visit', label:'Найдите скульптуру «Жёлтый жираф»', btn:'Поздороваться с жирафом'}, {target:'art_light', action:'visit', label:'Посмотрите на инсталляцию «Меняем свет»', btn:'Включить свет'}],
+    doneText:'Жираф, лось, собака в будке и световые объекты — искусство здесь живёт прямо среди домов и деревьев.' },
+  { id:'chess', title:'Шах и мат', desc:'На площади Кедрового квартала раскинулась гигантская шахматная доска, а южнее, у аллеи, установлен Памятный камень.', reward:160,
+    steps:[{target:'art_chess', action:'visit', label:'Подойдите к гигантской шахматной доске', btn:'Сделать ход'}, {target:'art_stone', action:'visit', label:'Найдите Памятный камень', btn:'Осмотреть камень'}],
+    doneText:'Партия осталась ничьей — но вы нашли ещё два уголка Копища, о которых не пишут в путеводителях.' },
+  { id:'sky_calling', title:'Небо зовёт', desc:'Копище выросло на месте аэродрома Боровая. Найдите скульптуру «Самолёт» в Авиа-квартале и детскую площадку «Пропеллер».', reward:200,
+    steps:[{target:'art_plane', action:'visit', label:'Осмотрите скульптуру «Самолёт»', btn:'Осмотреть самолёт'}, {target:'propeller', action:'visit', label:'Дойдите до площадки «Пропеллер»', btn:'Покрутить пропеллер'}],
+    doneText:'Авиационная история Копища жива: в 1934 году здесь был аэроклуб ДОСААФ, а теперь снова слышен гул моторов.' },
+  { id:'old_signs', title:'Деревенские истории', desc:'За высотками прячется старое Копище. Найдите скульптуры «Улитки» и гигантскую «Настольную лампу» в северо-западном лесопарке.', reward:180,
+    steps:[{target:'art_snails', action:'visit', label:'Найдите скульптуры «Улитки»', btn:'Посчитать улиток'}, {target:'art_lamp', action:'visit', label:'Дойдите до «Настольной лампы»', btn:'Зажечь лампу'}],
+    doneText:'Даже в самом современном районе остаётся место сказке: улитки, лампы и деревянные дома старого Копища.' },
+  { id:'flight', title:'Облёт Копища', desc:'В честь бывшего аэродрома Боровая и аэроклуба 1934 года поднимитесь в небо с западной окраины, облетите деревню, Новую Боровую, лес и озеро, а затем прыгните с парашютом.', reward:600,
+    steps:[{target:'airfield', action:'flight', label:'Прибудьте на бывший аэродром Боровая и поднимитесь в небо', btn:'Занять место пилота'}],
+    doneText:'Вы облетели Копище с высоты птичьего полёта и приземлились с парашютом. Теперь вы знаете деревню не только вдоль улиц, но и с неба!' }
 ];
+const ORIGINAL_MISSION_COUNT = MISSIONS.length;
 
 // ---------- POI lookup & current mission ----------
 function poiById(id){ return W.pois.find(p=>p.id===id || p.mid===id) || null; }
@@ -74,7 +90,7 @@ function updateMissionUI(){
   const m=currentMission();
   if(!m){
     card.classList.add('all-done'); $('mission-num').textContent='СВОБОДНАЯ ПРОГУЛКА'; $('mission-reward').textContent='КОПИЩЕ ИССЛЕДОВАНО'; $('mission-title').textContent='Вы прошли всё Копище!';
-    $('mission-desc').textContent='Все 8 миссий выполнены. Исследуйте частный сектор, катайтесь по улицам, любуйтесь сменой сезонов и собирайте бумажные самолётики.';
+    $('mission-desc').textContent=`Все ${MISSIONS.length} миссий выполнены — включая облёт Копища и прыжок с парашютом! Исследуйте частный сектор, катайтесь по улицам, любуйтесь сменой сезонов и собирайте бумажные самолётики.`;
     $('mission-objective').textContent=`Соберите бумажные самолётики: ${state.collected.size} из ${W.collectibles.length}`;
     $('mission-progress').innerHTML='<i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i>';
     $('mission-dist').style.display='none'; missionMarkerTarget=null; return;
@@ -108,7 +124,8 @@ function loadSave(){
 }
 function resetGame(){
   try{ localStorage.removeItem(SAVE_KEY); }catch(e){}
-  if(player.inCar) exitCar(); state.money=300; state.missionIdx=0; state.stepIdx=0; state.items={}; state.collected=new Set(); state.finished=false; state.planeBonus=false; state.started=false;
+  if(player.inCar) exitCar(); if(player.inFlight){ flight.active=false; player.inFlight=false; if(flight.planeGroup) flight.planeGroup.visible=false; if(flight.chuteGroup) flight.chuteGroup.visible=false; const fh=$('flight-hud'); if(fh) fh.classList.add('hidden'); }
+  ui.viewMode=0; if(cockpitGroup) cockpitGroup.visible=false; state.money=300; state.missionIdx=0; state.stepIdx=0; state.items={}; state.collected=new Set(); state.finished=false; state.planeBonus=false; state.started=false;
   player.x=SPAWN.x; player.z=SPAWN.z; player.y=0; player.vy=0; player.vx=0; player.vz=0; player.rot=Math.PI; resolveCircle(player,0.36); cam.yaw=0.24; cam.pitch=0.16; cam.targetDist=6.3; cam.curDist=6.6;
   for(const cm of collectibleMeshes){ cm.collected=false; cm.mesh.visible=true; }
   updateMissionUI(); updateHUDStats(); saveGame();
@@ -117,7 +134,7 @@ function resetGame(){
 // ---------- mission marker & collectibles ----------
 function animateWorldFX(dt,t){
   if(missionMarker){
-    const show = (ui.phase==='playing'||ui.phase==='paused') && !!missionMarkerTarget; missionMarker.visible=show;
+    const show = (ui.phase==='playing'||ui.phase==='paused') && !!missionMarkerTarget && !player.inFlight; missionMarker.visible=show;
     if(show && missionMarkerTarget){ missionMarker.position.set(missionMarkerTarget.x,0,missionMarkerTarget.z); const u=missionMarker.userData; u.diamond.position.y=3.55+Math.sin(t*2.4)*0.18; u.diamond.rotation.y=t*1.8; u.diamond.scale.setScalar(1.15); const p=1+Math.sin(t*3.2)*0.06; u.ring.scale.set(p,p,1); u.ring2.scale.set(2-p,2-p,1); u.beam.material.opacity=0.32+0.10*Math.sin(t*2.2); }
   }
   for(let i=0;i<collectibleMeshes.length;i++){ const c=collectibleMeshes[i]; if(c.collected) continue; c.mesh.rotation.y=t*1.5+i*0.6; c.mesh.position.y=c.baseY+Math.sin(t*2.1+i*1.3)*0.2; }
@@ -138,15 +155,22 @@ function hidePrompts(){ const p=$('prompts'); if(p) p.innerHTML=''; lastPromptKe
 function setPromptsDirty(){ lastPromptKey='__dirty__'; }
 function scanNearby(){
   if(ui.phase!=='playing' || isModalOpen()){ currentPOI=null; currentCarIdx=-1; hidePrompts(); return; }
+  const prEl=$('prompts'); if(prEl) prEl.classList.remove('inflight');
   let pKey='', carIdx=-1, poi=null;
   const target0=activeTargetPoi();
+  if(player.inFlight){
+    $('prompts').classList.add('inflight');
+    currentPOI=null; currentCarIdx=-1; const jb=$('tb-jump'); if(jb) jb.textContent=flight.phase==='plane'?'🪂':'↓';
+    if(flight.phase==='plane'){ pKey='fly'; if(lastPromptKey!==pKey){ $('prompts').innerHTML=`<div class="prompt mission"><kbd>Space</kbd> / <kbd>E</kbd> Прыгнуть с парашютом <small>${ui.touch?'кнопка 🪂 на экране':'или кнопка E'}</small></div>`; lastPromptKey=pKey; } }
+    else { pKey='chute'; if(lastPromptKey!==pKey){ $('prompts').innerHTML=`<div class="prompt"><kbd>Shift</kbd> Ускорить снижение <small>A / D / W / S — управлять парашютом</small></div>`; lastPromptKey=pKey; } }
+    const sp=$('speedo'); if(sp) sp.classList.add('hidden'); return;
+  }
   if(!player.inCar){
-    let bestScore=1e9; for(const p of W.pois){ const rad=p.landmark?7.4:4.3; const d=Math.hypot(p.x-player.x,p.z-player.z); if(d>=rad) continue; let sc=d/rad; const isT=target0&&(p.id===target0.id||(p.mid&&p.mid===target0.mid)); if(isT) sc-=0.75; if(sc<bestScore){ bestScore=sc; poi=p; } }
+    let bestScore=1e9; for(const p of W.pois){ const rad=p.landmark?(p.art?5.6:(p.sub==='airfield'||p.sub==='square'?9.5:7.4)):4.3; const d=Math.hypot(p.x-player.x,p.z-player.z); if(d>=rad) continue; let sc=d/rad; const isT=target0&&(p.id===target0.id||(p.mid&&p.mid===target0.mid)); if(isT) sc-=0.75; if(sc<bestScore){ bestScore=sc; poi=p; } }
     carIdx=nearestVehicle(player.x,player.z,3.7);
   }
   currentPOI=poi; currentCarIdx=carIdx;
   const target=activeTargetPoi();
-  if(!player.inCar && poi && poi.id==='main_square' && state.missionIdx===0 && state.stepIdx===0){ /* welcome */ }
   if(player.inCar){
     pKey='car:'+player.carIdx;
     if(lastPromptKey!==pKey){ $('prompts').innerHTML=`<div class="prompt"><kbd class="kbd-cyan">F</kbd> Выйти из машины <small>Space — ручник · H — сигнал</small></div>`; lastPromptKey=pKey; }
@@ -161,15 +185,17 @@ function scanNearby(){
     }
   }
   const sp=$('speedo'); if(sp) sp.classList.toggle('hidden', !player.inCar);
+  if(ui.touch && !player.inFlight){ const jb=$('tb-jump'); if(jb){ const want=player.inCar?'■':'↑'; if(jb.textContent!==want) jb.textContent=want; jb.title=player.inCar?'Ручник':'Прыжок'; } }
 }
 function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function triggerInteract(){
   if(ui.phase!=='playing'||isModalOpen()) return; const t=nowSec(); if(t-lastInteractAt<0.25) return; lastInteractAt=t;
+  if(player.inFlight){ if(flight.phase==='plane') jumpFromPlane(); return; }
   if(player.inCar){ exitCar(); return; }
   if(currentPOI){ interactWithPOI(currentPOI); }
 }
 function triggerCarToggle(){
-  if(ui.phase!=='playing'||isModalOpen()) return; const t=nowSec(); if(t-lastInteractAt<0.2) return; lastInteractAt=t;
+  if(ui.phase!=='playing'||isModalOpen()||player.inFlight) return; const t=nowSec(); if(t-lastInteractAt<0.2) return; lastInteractAt=t;
   if(player.inCar){ exitCar(); return; }
   if(currentCarIdx>=0){ enterCar(currentCarIdx); onCarEntered(); }
 }
@@ -201,7 +227,10 @@ function interactWithPOI(p){
   let extra='', actions='', kindLabel='';
   if(target){
     kindLabel='Цель миссии';
-    if(s.action==='buy'){
+    if(s.action==='flight'){
+      extra=`<div class="info-cell" style="margin-top:12px"><b>${escapeHtml(s.label)}</b><span>Вас ждёт облёт всего Копища на самолёте и прыжок с парашютом. В небе: A / D — поворот, W / S — высота, Space / E — прыжок. На телефоне — джойстик и кнопка 🪂.</span></div>`;
+      actions=`<button class="btn-primary" id="poi-main">${escapeHtml(s.btn||'Занять место пилота')}</button>`;
+    } else if(s.action==='buy'){
       const cost=s.cost||0, can=state.money>=cost; const itemName=s.item==='coffee'?'кофе':'продукты';
       extra=`<div class="info-cell" style="margin-top:12px"><b>${escapeHtml(s.label)}</b><span>Стоимость: ${cost} BYN · у вас ${fmtInt(state.money)} BYN</span></div>`;
       actions=`<button class="btn-primary" id="poi-main" ${can?'':'disabled'}>${escapeHtml(s.btn||('Купить · '+cost+' BYN'))}</button>`;
@@ -215,7 +244,7 @@ function interactWithPOI(p){
     else if(p.cat==='pharmacy' && state.money>=12) actions=`<button class="btn-primary" id="poi-buy" data-cost="12" data-item="medicine" data-label="лекарства">Купить лекарства · 12 BYN</button>`;
   }
   openGameModal(poiModalHtml(p,extra,actions,kindLabel),{kind:'poi',dismissible:true,after:()=>{
-    const main=$('poi-main'); if(main) main.addEventListener('click',()=>{ if(target) doMissionStep(p); });
+    const main=$('poi-main'); if(main) main.addEventListener('click',()=>{ if(!target) return; const st=currentStep(); if(st && st.action==='flight'){ closeModal(true); ui.modal=null; ui.modalOpts=null; startFlight(); } else doMissionStep(p); });
     const buy=$('poi-buy'); if(buy) buy.addEventListener('click',()=>{ const cost=+buy.dataset.cost, item=buy.dataset.item, label=buy.dataset.label; if(state.money<cost) return; state.money-=cost; state.items[item]=(state.items[item]||0)+1; updateHUDStats(); sfx('ok'); showToast(`Куплено: ${label} · −${cost} BYN`,'green',2200); saveGame(); openModal(poiModalHtml(p,`<div class="info-cell" style="margin-top:12px"><b>Покупка совершена</b><span>${escapeHtml(label)} уже у вас. Приятного отдыха в Копище!</span></div>`,'',''),{size:'',onClose:()=>{ if(ui.phase==='playing'){ input.lastMouseMove=nowSec()-4; tryRequestLock(); } }}); ui.modalKind='poi'; });
   }});
 }
@@ -235,12 +264,20 @@ function doMissionStep(p){
     if(wasFinal){ state.finished=true; state.missionIdx=MISSIONS.length; state.stepIdx=0; } else { state.missionIdx=nextIdx; state.stepIdx=0; }
     saveGame(); updateMissionUI(); sfx('mission');
     let extra, btn;
-    if(wasFinal){ extra=`<div class="info-grid"><div class="info-cell"><b>Миссии</b><span>8 из 8 выполнено</span></div><div class="info-cell"><b>Самолётики</b><span>${state.collected.size} из ${W.collectibles.length}</span></div><div class="info-cell"><b>Наличные</b><span>${fmtInt(state.money)} BYN</span></div><div class="info-cell"><b>Режим</b><span>Свободная прогулка</span></div></div>`; btn='В свободную прогулку'; }
+    if(wasFinal){ extra=`<div class="info-grid"><div class="info-cell"><b>Миссии</b><span>${MISSIONS.length} из ${MISSIONS.length} выполнено</span></div><div class="info-cell"><b>Самолётики</b><span>${state.collected.size} из ${W.collectibles.length}</span></div><div class="info-cell"><b>Наличные</b><span>${fmtInt(state.money)} BYN</span></div><div class="info-cell"><b>Режим</b><span>Свободная прогулка</span></div></div>`; btn='В свободную прогулку'; }
     else { const nm=MISSIONS[state.missionIdx]; extra=`<div class="info-cell" style="margin-top:12px"><b>Новая миссия: ${escapeHtml(nm.title)}</b><span>${escapeHtml(nm.desc)}</span></div>`; btn=`Дальше: ${escapeHtml(nm.title)}`; }
     const html=`<div class="modal-head"><div><span class="eyebrow">${wasFinal?'ФИНАЛ':'МИССИЯ ВЫПОЛНЕНА'}</span><h2 class="modal-title">${wasFinal?'Копище исследовано!':escapeHtml(m.title)}</h2></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div><div class="modal-body"><div class="mission-hero"><div class="big-reward">+${m.reward} BYN</div><p class="lead">${escapeHtml(m.doneText||'')}</p>${extra}</div></div><div class="modal-actions"><button class="btn-primary" data-close>${btn}</button></div>`;
     replaceGameModal(html,{kind:'mission'});
   }
 }
+function completeFlightMission(){
+  if(state.finished) return; const m=currentMission(); if(!m || m.id!=='flight' || state.stepIdx!==0) return;
+  state.money+=m.reward; updateHUDStats(); state.finished=true; state.missionIdx=MISSIONS.length; state.stepIdx=0; saveGame(); updateMissionUI(); sfx('mission');
+  const extra=`<div class="big-reward">+${m.reward} BYN</div><p class="lead">${escapeHtml(m.doneText)}</p><div class="info-grid"><div class="info-cell"><b>Миссии</b><span>${MISSIONS.length} из ${MISSIONS.length} выполнено</span></div><div class="info-cell"><b>Самолётики</b><span>${state.collected.size} из ${W.collectibles.length}</span></div><div class="info-cell"><b>Наличные</b><span>${fmtInt(state.money)} BYN</span></div><div class="info-cell"><b>Режим</b><span>Свободная прогулка</span></div></div>`;
+  const html=`<div class="modal-head"><div><span class="eyebrow">ФИНАЛ · МИССИЯ ${MISSIONS.length} ВЫПОЛНЕНА</span><h2 class="modal-title">Копище исследовано — и с высоты, и с земли!</h2></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div><div class="modal-body"><div class="mission-hero">${extra}</div></div><div class="modal-actions"><button class="btn-primary" data-close>В свободную прогулку</button></div>`;
+  openGameModal(html,{kind:'mission',size:'wide',dismissible:true,after:()=>{ ui.modalKind='mission'; }});
+}
+
 function replaceGameModal(html,opts={}){
   // replace modal content without triggering modal close callbacks / pointer-lock churn
   const root=$('modal-root'); const prevOpts=ui.modalOpts;
@@ -302,6 +339,8 @@ function controlsHtml(){
   <div class="key-row"><div class="keys"><kbd>F</kbd></div><span>сесть в автомобиль или выйти из него</span></div>
   <div class="key-row"><div class="keys"><kbd>E</kbd></div><span>взаимодействие: магазины, кафе, достопримечательности, цели миссий</span></div>
   <div class="key-row"><div class="keys"><kbd>H</kbd></div><span>сигнал (за рулём)</span></div>
+  <div class="key-row"><div class="keys"><kbd>V</kbd></div><span>переключить вид: со спины / от первого лица (за рулём — руль и руки)</span></div>
+  <div class="key-row"><div class="keys"><kbd>Space</kbd> / <kbd>E</kbd></div><span>в полёте — прыжок с парашютом; <kbd>A</kbd><kbd>D</kbd> — поворот, <kbd>W</kbd><kbd>S</kbd> — высота</span></div>
   <div class="key-row"><div class="keys"><kbd>М</kbd></div><span>большая карта с улицами, домами и POI</span></div>
   <div class="key-row"><div class="keys"><kbd>Esc</kbd></div><span>пауза и меню</span></div>
 </div>
@@ -313,19 +352,19 @@ function openHelpModal(fromPause=false){
   <div class="how-grid">
     <div class="how-card"><b><span class="num">1</span> Следуйте за золотым маркером</b><span>Активная цель миссии отмечена золотым кольцом и лучом, а на миникарте — пульсирующей точкой. Расстояние указано в карточке миссии.</span></div>
     <div class="how-card"><b><span class="num">2</span> Исследуйте районы</b><span>Новая Боровая — панельные кварталы, АРТ- и Авиа-квартал, Кедровый квартал и парки. На востоке и севере — старое Копище: частный сектор и улица Лопатина.</span></div>
-    <div class="how-card"><b><span class="num">3</span> Машина и самолётики</b><span>Почти у любого дома стоит автомобиль. Садитесь за руль (F) и катайтесь. 12 бумажных самолётиков спрятаны у достопримечательностей: каждый даёт +25 BYN.</span></div>
-    <div class="how-card"><b><span class="num">4</span> Время и сезон — настоящие</b><span>Игра синхронизирована с часами Минска (UTC+3): солнце, рассветы и закаты, освещение окон и фонарей, а также сезон (зима, весна, лето, осень) меняются по календарю.</span></div>
+    <div class="how-card"><b><span class="num">3</span> Машина, самолёт и парашют</b><span>Почти у любого дома стоит автомобиль: садитесь за руль (F) и катайтесь — камера всегда следует за машиной. В 13-й миссии вы подниметесь в небо с бывшего аэродрома Боровая, облетите Копище и прыгнете с парашютом (Space / E). 12 бумажных самолётиков спрятаны у достопримечательностей: каждый даёт +25 BYN.</span></div>
+    <div class="how-card"><b><span class="num">4</span> Время, сезон и праздники — настоящие</b><span>Игра синхронизирована с часами Минска (UTC+3): солнце, рассветы и закаты, освещение окон и фонарей, сезон (зима, весна, лето, осень) меняются по календарю. С 25 декабря по 7 января на Главной площади стоит ёлка, в небе горит Вифлеемская звезда и периодически пролетает Дед Мороз на санях; 31 декабря и 1 января праздник особенно яркий.</span></div>
   </div>
-  <p><b>Карта и поиск:</b> откройте большую карту клавишей M или кнопкой «Карта». На ней подписаны все улицы, номера домов, кварталы, POI и ваша цель; карту можно двигать и масштабировать.</p></div>
+  <p><b>Карта и поиск:</b> откройте большую карту клавишей M или кнопкой «Карта». На ней подписаны все улицы, номера домов, кварталы, POI, арт-объекты и ваша цель; карту можно двигать и масштабировать. <b>Телефон:</b> джойстик слева, свайп по сцене — камера, кнопки E / F / ↑ / » справа (в машине ↑ — ручник, в самолёте — парашют).</p></div>
   <div class="modal-actions"><button class="btn-primary" data-close>Понятно</button><button class="btn-ghost" id="help-about">Источники и об игре</button></div>`;
   openGameModal(html,{kind:'help',size:'wide',dismissible:true,onClose: fromPause ? ()=>openPause() : ()=>modalOnCloseDefault({}),after:()=>{ const b=$('help-about'); if(b) b.addEventListener('click',()=>openAboutModal(fromPause)); }});
 }
 function openAboutModal(fromPause=false){
   const html=`<div class="modal-head"><div><span class="eyebrow">ОБ ИГРЕ</span><h2 class="modal-title">Копище: Новая Боровая</h2><div class="modal-sub">3D-реконструкция в масштабе 1:1 · один HTML-файл · работает офлайн</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
   <div class="modal-body">
-  <p class="lead">Копище (бел. Копішча) — деревня в Боровлянском сельсовете Минского района, крупнейшее село Беларуси: на 1 января 2026 года здесь живут 24 914 человек. С 2014 года рядом со старой деревней вырос современный жилой район «Новая Боровая».</p>
-  <div class="fact-row"><span>1 382 здания</span><span>4 912 участков улиц и дорожек</span><span>57 улиц</span><span>3 825 деревьев</span><span>13 достопримечательностей</span><span>8 миссий</span></div>
-  <p>В игре восстановлены реальные контуры домов, улиц, дворовых проездов, тротуаров, велодорожек, лесных массивов, водоёмов и спортивных площадок. Частный сектор на улице Лопатина и вокруг неё воссоздан по реальным домам с заборами, огородами и хозяйственными постройками. Детализация фасадов, окна, балконы, крыши, деревья, транспорт и жители — процедурные, созданы по фотографиям и референсам.</p>
+  <p class="lead">Копище (бел. Копішча) — деревня в Боровлянском сельсовете Минского района, крупнейшее село Беларуси: на 1 января 2026 года здесь живут 24 914 человек. С 2014 года рядом со старой деревней вырос современный жилой район «Новая Боровая». А с 1934 года здесь был аэродром Боровая и аэроклуб ДОСААФ — в честь этой истории в игре появилась 13-я миссия с облётом Копища на самолёте и прыжком с парашютом.</p>
+  <div class="fact-row"><span>1 382 здания</span><span>4 912 участков улиц и дорожек</span><span>57 улиц</span><span>6 328 деревьев</span><span>15 ключевых мест и 24 арт-объекта</span><span>13 миссий</span></div>
+  <p>В игре восстановлены реальные контуры домов, улиц, дворовых проездов, тротуаров, велодорожек, лесных массивов (включая большой сосновый лес вдоль Лопатина), водоёмов и спортивных площадок. Частный сектор на улице Лопатина, Лесной, Криничной и вокруг них воссоздан по реальным домам с заборами, огородами и хозяйственными постройками. Детализация фасадов, окна, балконы, крыши, деревья, транспорт и жители — процедурные, созданы по фотографиям и референсам; вывески и расположение магазинов и кафе сверены с Яндекс Картами и newbor.by.</p>
   <div class="credits-list">
     <div><b>Картографическая основа:</b> © участники OpenStreetMap, данные доступны по лицензии ODbL 1.0 (снимок от 28.12.2026).</div>
     <div><b>Сверка и POI:</b> Яндекс Карты (карточка деревни, панорамы улиц Михаила Миля и Авиационной, поиск организаций), 2ГИС (карточка Копище), Google Карты, Nominatim.</div>
@@ -391,14 +430,21 @@ function openMapModal(fromPause=false){
 }
 function setupBigMapEvents(){
   const cv=$('bigmap'), wrap=$('map-wrap'); if(!cv) return;
+  const pointers=new Map(); let pinch=null;
   const zoomAt=(px,py,factor)=>{ const dims=resizeBigMap(); if(!dims) return; const {w,h}=dims; const wx=mapView.cx+(px-w/2)/mapView.scale, wz=mapView.cz+(py-h/2)/mapView.scale; const ns=clamp(mapView.scale*factor, mapView.min, mapView.max); mapView.cx=wx-(px-w/2)/ns; mapView.cz=wz-(py-h/2)/ns; mapView.scale=ns; clampMapCenter(); drawBigMap(); };
+  const startPinch=()=>{ const pts=[...pointers.values()]; if(pts.length<2){ pinch=null; return; } const r=cv.getBoundingClientRect(); const a=pts[0], b=pts[1]; const mx=(a.x+b.x)/2-r.left, my=(a.y+b.y)/2-r.top; pinch={dist:Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)), scale:mapView.scale, mx, my, wx:mapView.cx+(mx-r.width/2)/mapView.scale, wz:mapView.cz+(my-r.height/2)/mapView.scale}; mapView.drag=null; };
   cv.addEventListener('wheel',(e)=>{ e.preventDefault(); const r=cv.getBoundingClientRect(); zoomAt(e.clientX-r.left,e.clientY-r.top, Math.exp(-e.deltaY*0.0013)); },{passive:false});
-  cv.addEventListener('pointerdown',(e)=>{ const r=cv.getBoundingClientRect(); mapView.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:mapView.cx,cz:mapView.cz,moved:false}; try{ cv.setPointerCapture(e.pointerId); }catch(err){} });
+  cv.addEventListener('pointerdown',(e)=>{ e.preventDefault(); pointers.set(e.pointerId,{x:e.clientX,y:e.clientY}); try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+    if(pointers.size===1){ mapView.drag={id:e.pointerId,x:e.clientX,y:e.clientY,cx:mapView.cx,cz:mapView.cz,moved:false}; pinch=null; }
+    else if(pointers.size===2){ startPinch(); }
+  });
   cv.addEventListener('pointermove',(e)=>{ const r=cv.getBoundingClientRect(); const dims=resizeBigMap(); if(!dims) return; const {w,h}=dims;
+    if(pointers.has(e.pointerId)) pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pointers.size>=2 && pinch){ e.preventDefault(); const pts=[...pointers.values()]; const a=pts[0], b=pts[1]; const dist=Math.max(10,Math.hypot(a.x-b.x,a.y-b.y)); const mx=(a.x+b.x)/2-r.left, my=(a.y+b.y)/2-r.top; mapView.scale=clamp(pinch.scale*dist/pinch.dist, mapView.min, mapView.max); mapView.cx=pinch.wx-(mx-w/2)/mapView.scale; mapView.cz=pinch.wz-(my-h/2)/mapView.scale; clampMapCenter(); drawBigMap(); return; }
     if(mapView.drag && mapView.drag.id===e.pointerId){ const dx=e.clientX-mapView.drag.x, dy=e.clientY-mapView.drag.y; if(Math.abs(dx)+Math.abs(dy)>3) mapView.drag.moved=true; mapView.cx=mapView.drag.cx-dx/mapView.scale; mapView.cz=mapView.drag.cz-dy/mapView.scale; clampMapCenter(); drawBigMap(); return; }
     const px=e.clientX-r.left, py=e.clientY-r.top; const wx=mapView.cx+(px-w/2)/mapView.scale, wz=mapView.cz+(py-h/2)/mapView.scale; updateMapCoords(wx,wz); updateMapTooltip(px,py,wx,wz);
   });
-  const endDrag=(e)=>{ if(mapView.drag && mapView.drag.id===e.pointerId) mapView.drag=null; };
+  const endDrag=(e)=>{ pointers.delete(e.pointerId); pinch=null; if(pointers.size===1){ const p=[...pointers.entries()][0]; mapView.drag={id:p[0],x:p[1].x,y:p[1].y,cx:mapView.cx,cz:mapView.cz,moved:true}; } else if(pointers.size===0){ mapView.drag=null; } };
   cv.addEventListener('pointerup',endDrag); cv.addEventListener('pointercancel',endDrag); cv.addEventListener('pointerleave',()=>{ const t=$('map-tooltip'); if(t) t.style.display='none'; });
   cv.addEventListener('dblclick',(e)=>{ const r=cv.getBoundingClientRect(); zoomAt(e.clientX-r.left,e.clientY-r.top,1.7); });
   const zi=$('map-zoomin'), zo=$('map-zoomout'), mf=$('map-fit'), mc=$('map-center'); if(zi) zi.onclick=()=>{ const dims=resizeBigMap(); zoomAt(dims.w/2,dims.h/2,1.55); }; if(zo) zo.onclick=()=>{ const dims=resizeBigMap(); zoomAt(dims.w/2,dims.h/2,1/1.55); }; if(mf) mf.onclick=()=>fitBigMap(false); if(mc) mc.onclick=()=>{ const fx=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].x:player.x, fz=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].z:player.z; mapView.cx=fx; mapView.cz=fz; mapView.scale=Math.max(mapView.scale,resizeBigMap().fit*2.2); clampMapCenter(); drawBigMap(); };
@@ -414,10 +460,10 @@ function updateMapTooltip(px,py,wx,wz){
   tip.innerHTML=`<b>${escapeHtml(best.name)}</b><br><span style="color:#a9b8c9">${escapeHtml((CAT_META[best.cat]?.label||'Место')+(best.addr?' · '+best.addr:''))}</span>`;
 }
 function drawPoiIcon(ctx,x,y,p,big=false){
-  const meta=CAT_META[p.cat]||{icon:'•'}; const isLm=!!p.landmark; let col='#566879', glyph=meta.icon;
-  if(isLm) { col='#3b2f16'; glyph='★'; } else if(p.cat==='cafe'){ col='#7a5438'; glyph='☕'; } else if(p.cat==='shop'){ col='#2e7a61'; glyph='С'; } else if(p.cat==='pharmacy'||p.cat==='clinic'){ col='#2e9270'; glyph='+'; } else if(p.cat==='bank'){ col='#345e93'; glyph='Б'; } else if(p.cat==='post'){ col='#3f78b8'; glyph='✉'; } else if(p.cat==='sport'){ col='#3a7398'; glyph='▲'; } else if(p.cat==='art'){ col='#875aa5'; glyph='✦'; } else if(p.cat==='school'){ col='#a3703c'; glyph='Ш'; } else if(p.cat==='kindergarten'){ col='#d2864a'; glyph='Д'; } else if(p.cat==='service'){ col='#667482'; glyph='•'; }
-  const r=isLm?11.5:6.8; ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fillStyle=isLm?'#f6b642':col; ctx.fill(); ctx.lineWidth=isLm?2.2:1.5; ctx.strokeStyle=isLm?'#fff6e0':'rgba(255,255,255,.92)'; ctx.stroke();
-  ctx.fillStyle=isLm?'#2a1c00':'#ffffff'; ctx.font=`800 ${isLm?12:9}px Manrope, Arial`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(glyph,x,y+0.5); ctx.restore();
+  const meta=CAT_META[p.cat]||{icon:'•'}; const isArt=!!p.art; const isLm=!!p.landmark&&!isArt; let col='#566879', glyph=meta.icon;
+  if(isLm) { col='#3b2f16'; glyph='★'; } else if(isArt){ col='#7c4fa3'; glyph='✦'; } else if(p.cat==='cafe'){ col='#7a5438'; glyph='☕'; } else if(p.cat==='shop'){ col='#2e7a61'; glyph='С'; } else if(p.cat==='pharmacy'||p.cat==='clinic'){ col='#2e9270'; glyph='+'; } else if(p.cat==='bank'){ col='#345e93'; glyph='Б'; } else if(p.cat==='post'){ col='#3f78b8'; glyph='✉'; } else if(p.cat==='sport'){ col='#3a7398'; glyph='▲'; } else if(p.cat==='art'){ col='#7c4fa3'; glyph='✦'; } else if(p.cat==='school'){ col='#a3703c'; glyph='Ш'; } else if(p.cat==='kindergarten'){ col='#d2864a'; glyph='Д'; } else if(p.cat==='service'){ col='#667482'; glyph='•'; }
+  const r=isLm?11.5:(isArt?8.2:6.8); ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fillStyle=isLm?'#f6b642':col; ctx.fill(); ctx.lineWidth=isLm?2.2:1.5; ctx.strokeStyle=isLm?'#fff6e0':'rgba(255,255,255,.92)'; ctx.stroke();
+  ctx.fillStyle=isLm?'#2a1c00':'#ffffff'; ctx.font=`800 ${isLm?12:(isArt?10:9)}px Manrope, Arial`; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(glyph,x,y+0.5); ctx.restore();
 }
 function drawTargetMarker(ctx,x,y,scale=1,label=''){ const t=performance.now()/1000; const r=12*scale+Math.sin(t*3.2)*2*scale; ctx.save(); ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fillStyle='rgba(246,182,66,.25)'; ctx.fill(); ctx.lineWidth=2.4*scale; ctx.strokeStyle='#f6b642'; ctx.stroke(); ctx.beginPath(); ctx.arc(x,y,4.2*scale,0,TAU); ctx.fillStyle='#ffd36a'; ctx.fill(); ctx.restore(); }
 function drawBigMap(){
@@ -444,7 +490,7 @@ function drawBigMap(){
   for(const p of others){ if(p.x<vx0-30||p.x>vx1+30||p.z<vz0-30||p.z>vz1+30) continue; const [x,y]=S(p.x,p.z); if(x<0||x>w||y<0||y>h) continue; if(s>0.2) drawPoiIcon(ctx,x,y,p); if(s>0.78 && (p.x===mapView.hoverPoi?.x)) {}
     if(s>1.15 && p.prio>=7 && p.name.length<26 && !(target && (p.id===target.id||p.mid===target.mid))){ ctx.save(); ctx.font='700 10.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+10; if(x-tw/2>0&&x+tw/2<w&&ty+14<h){ ctx.fillStyle='rgba(8,13,21,.8)'; ctx.beginPath(); ctx.roundRect(x-tw/2-5,ty-1,tw+10,15,5); ctx.fill(); ctx.fillStyle='#eaf1f7'; ctx.fillText(p.name,x,ty+1); } ctx.restore(); }
   }
-  for(const p of lm){ const [x,y]=S(p.x,p.z); if(x<-30||x>w+30||y<-30||y>h+30) continue; drawPoiIcon(ctx,x,y,p); if(s>0.21){ ctx.save(); ctx.font='800 11.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+14; const lx=clamp(x,tw/2+8,w-tw/2-8); ctx.fillStyle='rgba(8,13,21,.82)'; ctx.beginPath(); ctx.roundRect(lx-tw/2-6,ty-2,tw+12,18,6); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText(p.name,lx,ty+1); ctx.restore(); } }
+  for(const p of lm){ const [x,y]=S(p.x,p.z); if(x<-30||x>w+30||y<-30||y>h+30) continue; drawPoiIcon(ctx,x,y,p); const isT=target&&(p.id===target.id||(p.mid&&p.mid===target.mid)); if(s>0.21 && (!p.art || s>0.52 || isT)){ ctx.save(); ctx.font='800 11.5px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='top'; const tw=ctx.measureText(p.name).width; const ty=y+14; const lx=clamp(x,tw/2+8,w-tw/2-8); ctx.fillStyle='rgba(8,13,21,.82)'; ctx.beginPath(); ctx.roundRect(lx-tw/2-6,ty-2,tw+12,18,6); ctx.fill(); ctx.fillStyle='#fff'; ctx.fillText(p.name,lx,ty+1); ctx.restore(); } }
   ctx.restore();
   // collectibles
   for(let i=0;i<W.collectibles.length;i++){ const c=W.collectibles[i]; const [x,y]=S(c.x,c.z); if(x<0||x>w||y<0||y>h) continue; ctx.save(); if(state.collected.has(i)){ ctx.globalAlpha=.45; ctx.fillStyle='#8a97a6'; ctx.beginPath(); ctx.arc(x,y,4,0,TAU); ctx.fill(); } else { ctx.translate(x,y); ctx.rotate(-0.5); ctx.fillStyle='#ffd45c'; ctx.strokeStyle='#4b3500'; ctx.lineWidth=1.4; ctx.beginPath(); ctx.moveTo(9,0); ctx.lineTo(-7,-6); ctx.lineTo(-3,0); ctx.lineTo(-7,6); ctx.closePath(); ctx.fill(); ctx.stroke(); } ctx.restore(); }
@@ -461,21 +507,21 @@ function drawBigMap(){
 }
 function drawMinimap(){
   const cv=$('minimap'); if(!cv||!MAPB.canvas) return; const ctx=cv.getContext('2d'); const Wc=440, Rm=112; ctx.clearRect(0,0,Wc,Wc); ctx.save(); ctx.beginPath(); ctx.arc(220,220,220,0,TAU); ctx.clip();
-  const focusCar=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx]:null; const fx=focusCar?focusCar.x:player.x, fz=focusCar?focusCar.z:player.z;
+  const focusCar=player.inFlight?null:(player.inCar&&fleet[player.carIdx]?fleet[player.carIdx]:null); const fx=player.inFlight?flight.x:(focusCar?focusCar.x:player.x), fz=player.inFlight?flight.z:(focusCar?focusCar.z:player.z);
   const srcR=Rm*MAPB.ppm; const sx=(fx-Rm-EXT.minX)*MAPB.ppm, sy=(fz-Rm-EXT.minZ)*MAPB.ppm; ctx.imageSmoothingEnabled=true; ctx.drawImage(MAPB.canvas, sx,sy,srcR*2,srcR*2, 0,0,Wc,Wc);
   const ppm=Wc/(2*Rm); const P=(x,z)=>[(x-fx)*ppm+220,(z-fz)*ppm+220];
   // subtle center vignette
   const g=ctx.createRadialGradient(220,220,120,220,220,224); g.addColorStop(0,'rgba(6,10,16,0)'); g.addColorStop(1,'rgba(6,10,16,.42)'); ctx.fillStyle=g; ctx.fillRect(0,0,Wc,Wc);
   // POIs nearby
   const target=activeTargetPoi();
-  for(const p of W.pois){ const dx=p.x-fx, dz=p.z-fz; if(Math.abs(dx)>Rm||Math.abs(dz)>Rm) continue; const [x,y]=P(p.x,p.z); if(!p.landmark && p.cat!=='art' && p.prio<7 && p.cat!=='clinic' && p.cat!=='school') continue; const isLm=!!p.landmark; ctx.beginPath(); ctx.arc(x,y,isLm?7.5:4,0,TAU); ctx.fillStyle=isLm?'#f6b642':(p.cat==='cafe'?'#8b5d3a':(p.cat==='shop'?'#2e8a6c':(p.cat==='school'?'#c78345':'#526c86'))); ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,.92)'; ctx.stroke(); if(isLm){ ctx.fillStyle='#2a1c00'; ctx.font='800 9px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('★',x,y+0.5); } }
+  for(const p of W.pois){ const dx=p.x-fx, dz=p.z-fz; if(Math.abs(dx)>Rm||Math.abs(dz)>Rm) continue; const [x,y]=P(p.x,p.z); if(!p.landmark && p.cat!=='art' && p.prio<7 && p.cat!=='clinic' && p.cat!=='school') continue; const isLm=!!p.landmark&&!p.art, isArt=!!p.art; ctx.beginPath(); ctx.arc(x,y,isLm?7.5:(isArt?5:4),0,TAU); ctx.fillStyle=isLm?'#f6b642':(isArt?'#8a5bb5':(p.cat==='cafe'?'#8b5d3a':(p.cat==='shop'?'#2e8a6c':(p.cat==='school'?'#c78345':'#526c86')))); ctx.fill(); ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,.92)'; ctx.stroke(); if(isLm){ ctx.fillStyle='#2a1c00'; ctx.font='800 9px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('★',x,y+0.5); } else if(isArt){ ctx.fillStyle='#fff'; ctx.font='800 7px Manrope, Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('✦',x,y+0.5); } }
   // collectibles nearby
   for(let i=0;i<W.collectibles.length;i++){ if(state.collected.has(i)) continue; const c=W.collectibles[i]; const dx=c.x-fx, dz=c.z-fz; if(Math.abs(dx)>Rm||Math.abs(dz)>Rm) continue; const [x,y]=P(c.x,c.z); ctx.save(); ctx.translate(x,y); ctx.rotate(-0.5); ctx.fillStyle='#ffe08a'; ctx.strokeStyle='#4a3500'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(-6,-5.5); ctx.lineTo(-3,0); ctx.lineTo(-6,5.5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
   // target off-screen arrow / on-screen marker
   if(target){ const dx=target.x-fx, dz=target.z-fz; const d=Math.hypot(dx,dz); let x,y; if(d*ppm<185){ [x,y]=P(target.x,target.z); drawTargetMarker(ctx,x,y,1.25); } else { const k=190/Math.max(d*ppm,1); x=220+dx*ppm*k; y=220+dz*ppm*k; ctx.save(); ctx.translate(x,y); ctx.rotate(Math.atan2(dz,dx)); ctx.fillStyle='#f6b642'; ctx.strokeStyle='#2a1c00'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(14,0); ctx.lineTo(-8,-8); ctx.lineTo(-3,0); ctx.lineTo(-8,8); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); } }
   // player arrow at center
   if(focusCar){ ctx.save(); ctx.translate(220,220); ctx.rotate(Math.atan2(Math.cos(focusCar.angle), Math.sin(focusCar.angle))); ctx.fillStyle='#f6b642'; ctx.strokeStyle='#fff'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(0,-15); ctx.lineTo(10,11); ctx.lineTo(0,6); ctx.lineTo(-10,11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
-  else { ctx.save(); ctx.translate(220,220); ctx.rotate(Math.atan2(Math.sin(player.rot), -Math.cos(player.rot))); ctx.fillStyle='#f6b642'; ctx.strokeStyle='#fff'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(0,-15); ctx.lineTo(10,11); ctx.lineTo(0,6); ctx.lineTo(-10,11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
+  else { ctx.save(); ctx.translate(220,220); const fa = player.inFlight ? (flight.phase==='plane'?Math.atan2(Math.cos(flight.angle),Math.sin(flight.angle)):Math.atan2(flight.vx,-flight.vz)) : Math.atan2(Math.sin(player.rot), -Math.cos(player.rot)); ctx.rotate(fa); ctx.fillStyle=player.inFlight?'#7fe1ff':'#f6b642'; ctx.strokeStyle='#fff'; ctx.lineWidth=2.5; ctx.beginPath(); ctx.moveTo(0,-15); ctx.lineTo(10,11); ctx.lineTo(0,6); ctx.lineTo(-10,11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore(); }
   ctx.restore();
 }
 
@@ -485,6 +531,7 @@ function initAddressOverlay(){ const layer=$('addr-layer'); const rnd=mulberry32
 const _projV=new THREE.Vector3();
 function updateAddressTags(){
   const layer=$('addr-layer'); if(!layer) return; if(ui.phase!=='playing' || isModalOpen() || document.hidden){ for(const el of addrTagPool.values()) el.style.display='none'; return; }
+  if(player.inFlight){ for(const el of addrTagPool.values()) el.style.display='none'; return; }
   const fx=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].x:player.x, fz=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].z:player.z;
   const w=window.innerWidth,h=window.innerHeight; const cands=[];
   // nearby buildings with addresses (use bGrid from runtime? use nearbyBuildingsFast, max 42m might miss; widen)
@@ -505,6 +552,7 @@ function updateAddressTags(){
   }
 }
 function updateLocationChip(){
+  if(player.inFlight){ const el=$('location-text'); if(el) el.textContent = flight.phase==='plane' ? 'Небо над Копищем · самолёт' : 'Небо над Копищем · парашют'; return; }
   const tx=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].x:player.x, tz=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].z:player.z;
   let text='Копище · Новая Боровая'; let bestB=-1,bd=32;
   for(const i of nearbyBuildingsFast(tx,tz,45)){ const b=W.buildings[i]; if(!b.addr||b.k==='shed'||b.k==='canopy') continue; const d=Math.hypot(b.c[0]-tx,b.c[1]-tz); if(d<bd){bd=d;bestB=i;} }
@@ -530,14 +578,20 @@ function setupInput(){
     if(c==='KeyE'){ triggerInteract(); }
     else if(c==='KeyF'){ triggerCarToggle(); }
     else if(c==='KeyH'){ horn(); }
+    else if(c==='KeyV'){ toggleView(); }
     else if(c==='KeyP'){ openPause(); }
   });
   window.addEventListener('keyup',(e)=>{ input.keys[e.code]=false; input.pressed[e.code]=false; });
   // mouse / pointer lock
   canvas.addEventListener('mousedown',(e)=>{ if(ui.phase!=='playing'||isModalOpen()) return; if(!ui.pointerLocked && !ui.touch){ input.dragging=true; input.dragX=e.clientX; input.dragY=e.clientY; tryRequestLock(); } });
   window.addEventListener('mouseup',()=>{ input.dragging=false; });
-  window.addEventListener('mousemove',(e)=>{ if(ui.phase!=='playing'||isModalOpen()) return; if(ui.pointerLocked){ const dx=e.movementX||0, dy=e.movementY||0; if(dx||dy){ cam.yaw-=dx*0.0022; cam.pitch=clamp(cam.pitch+dy*0.0020, player.inCar?-0.05:-0.12, 1.15); input.lastMouseMove=nowSec(); } } else if(input.dragging && !ui.touch){ const dx=e.clientX-input.dragX, dy=e.clientY-input.dragY; input.dragX=e.clientX; input.dragY=e.clientY; if(dx||dy){ cam.yaw-=dx*0.0048; cam.pitch=clamp(cam.pitch+dy*0.0036, -0.12, 1.15); input.lastMouseMove=nowSec(); } } });
-  canvas.addEventListener('wheel',(e)=>{ if(ui.phase!=='playing'||isModalOpen()) return; e.preventDefault(); const delta=e.deltaY>0?0.6:-0.6; if(player.inCar) cam.targetDist=clamp(cam.targetDist+delta*1.2, 6.2, 15.5); else { cam.targetDist=clamp(cam.targetDist+delta, 2.6, 12.5); input.lastMouseMove=nowSec(); } },{passive:false});
+  const applyLook=(dx,dy,sens)=>{ if(ui.phase!=='playing'||isModalOpen()||player.inFlight) return; if(player.inCar){ input.lastMouseMove=nowSec(); return; } // camera never leaves the car / cockpit
+    if(ui.viewMode===1){ cam.yaw-=dx*sens; cam.pitch=clamp(cam.pitch+dy*sens*0.9,-1.1,1.1); input.lastMouseMove=nowSec(); return; }
+    if(!player.moving){ cam.yaw-=dx*sens; input.lastMouseMove=nowSec(); }
+    cam.pitch=clamp(cam.pitch+dy*sens*0.9,-0.12,1.15); // when walking in third person the camera stays behind the back
+  };
+  window.addEventListener('mousemove',(e)=>{ if(ui.phase!=='playing'||isModalOpen()) return; if(ui.pointerLocked){ applyLook(e.movementX||0,e.movementY||0,0.0022); } else if(input.dragging && !ui.touch){ const dx=e.clientX-input.dragX, dy=e.clientY-input.dragY; input.dragX=e.clientX; input.dragY=e.clientY; if(dx||dy) applyLook(dx,dy,0.0048); } });
+  canvas.addEventListener('wheel',(e)=>{ if(ui.phase!=='playing'||isModalOpen()) return; e.preventDefault(); if(ui.viewMode===1 && !player.inCar) return; const delta=e.deltaY>0?0.6:-0.6; if(player.inCar) cam.targetDist=clamp(cam.targetDist+delta*1.2, 6.2, 15.5); else { cam.targetDist=clamp(cam.targetDist+delta, 2.6, 12.5); input.lastMouseMove=nowSec(); } },{passive:false});
   document.addEventListener('pointerlockchange',()=>{ const was=ui.pointerLocked; ui.pointerLocked=(document.pointerLockElement===canvas); updateLockHint();
     if(was && !ui.pointerLocked){ if(ui.expectUnlock){ ui.expectUnlock=false; } else if(ui.phase==='playing' && !isModalOpen() && !ui.touch && !NOLOCK){ openPause(); } }
   });
@@ -565,7 +619,7 @@ function setupTouch(){
   // camera drag on canvas
   let camId=null, lx=0, ly=0;
   canvas.addEventListener('pointerdown',(e)=>{ if(e.pointerType!=='touch'||ui.phase!=='playing'||isModalOpen()) return; camId=e.pointerId; lx=e.clientX; ly=e.clientY; try{ canvas.setPointerCapture(e.pointerId); }catch(err){} });
-  canvas.addEventListener('pointermove',(e)=>{ if(e.pointerId!==camId) return; const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY; cam.yaw-=dx*0.0065; cam.pitch=clamp(cam.pitch+dy*0.0045, -0.1, 1.1); input.lastMouseMove=nowSec(); });
+  canvas.addEventListener('pointermove',(e)=>{ if(e.pointerId!==camId) return; const dx=e.clientX-lx, dy=e.clientY-ly; lx=e.clientX; ly=e.clientY; if(player.inCar||player.inFlight) return; if(ui.viewMode===1){ cam.yaw-=dx*0.0065; cam.pitch=clamp(cam.pitch+dy*0.0045,-1.1,1.1); } else { if(!player.moving) cam.yaw-=dx*0.0065; cam.pitch=clamp(cam.pitch+dy*0.0045,-0.1,1.1); } input.lastMouseMove=nowSec(); });
   const endCam=(e)=>{ if(e.pointerId===camId) camId=null; }; canvas.addEventListener('pointerup',endCam); canvas.addEventListener('pointercancel',endCam);
   const bind=(id,down,up)=>{ const el=$(id); if(!el) return; el.addEventListener('pointerdown',(e)=>{ e.preventDefault(); e.stopPropagation(); try{ el.setPointerCapture(e.pointerId); }catch(err){} down&&down(e); }); const end=(e)=>{ e.preventDefault(); up&&up(e); }; el.addEventListener('pointerup',end); el.addEventListener('pointercancel',end); el.addEventListener('pointerleave',(e)=>{ if(e.buttons===0) up&&up(e); }); };
   bind('tb-e',()=>triggerInteract()); bind('tb-f',()=>triggerCarToggle());
@@ -584,24 +638,29 @@ function setupUI(){
   $('btn-start-help').addEventListener('click',()=>{ sfx('click'); openHelpModal(false); });
   $('btn-map-open').addEventListener('click',()=>{ if(ui.phase==='playing'){ openMapModal(false); } });
   $('btn-pause').addEventListener('click',()=>{ if(ui.phase==='playing') openPause(); });
-  const touchF=$('tb-f'); if(touchF) touchF.addEventListener('pointerdown',()=>{});
+  const bv=$('btn-view'); if(bv) bv.addEventListener('click',()=>{ if(ui.phase==='playing'&&!isModalOpen()) toggleView(); });
+  const mt=$('mission-toggle'), mc=$('mission-card');
+  const setMissionCollapsed=(c,persist=true)=>{ if(!mt||!mc) return; mc.classList.toggle('collapsed',c); mt.setAttribute('aria-expanded',String(!c)); mt.setAttribute('aria-label',c?'Развернуть задание':'Свернуть задание'); if(persist){ try{ localStorage.setItem('kopische-mission-collapsed',c?'1':'0'); }catch(e){} } };
+  if(mt){ mt.addEventListener('click',(e)=>{ e.stopPropagation(); setMissionCollapsed(!mc.classList.contains('collapsed')); sfx('click'); }); try{ if(localStorage.getItem('kopische-mission-collapsed')==='1') setMissionCollapsed(true,false); }catch(e){} }
 }
 function beginPlaying(){
   if(ui.phase!=='menu') return; audioInit(); if(AUDIO.ctx && AUDIO.ctx.state==='suspended') AUDIO.ctx.resume().catch(()=>{}); ui.phase='playing'; ui.started=true; lastInteractAt=nowSec()-2;
   const ss=$('start-screen'); ss.classList.add('closing'); setTimeout(()=>ss.classList.add('hidden'),620); $('hud').classList.remove('hidden'); document.body.classList.add('playing');
   if(!state.started){ state.started=true; state.missionIdx=clamp(state.missionIdx,0,MISSIONS.length-1); state.stepIdx=0; if(state.finished){ state.missionIdx=MISSIONS.length; } }
+  ui.viewMode=0; if(cockpitGroup) cockpitGroup.visible=false; const fh=$('flight-hud'); if(fh) fh.classList.add('hidden'); const spd=$('speedo'); if(spd) spd.classList.add('hidden');
   updateHUDStats(); updateMissionUI(); updateEnvironment(true); setPromptsDirty();
   const m=currentMission(); if(m && !state.finished) showToast(`Миссия ${state.missionIdx+1}: <b>${escapeHtml(m.title)}</b>`, 'gold', 3400);
+  if(HOLIDAY.active){ setTimeout(()=>{ if(ui.phase==='playing') showToast(HOLIDAY.newYear?'🎄 С Новым годом! Ёлка на Главной площади, Вифлеемская звезда и Дед Мороз на санях уже ждут вас.':'🎄 С Рождеством! На Главной площади зажглась ёлка, в небе горит Вифлеемская звезда, а мимо пролетает Дед Мороз.','cyan',4600); }, 1200); }
   cam.yaw=0.24; cam.pitch=0.16; cam.targetDist=6.3; cam.curDist=6.6; cam.look.set(player.x,1.55,player.z); input.lastMouseMove=nowSec()-5;
   input.keys=Object.create(null); saveGame(); updateLockHint(); tryRequestLock();
-  if(ui.touch) showToast('Джойстик слева — движение, свайп по экрану — камера','',3200);
+  if(ui.touch) showToast('Джойстик слева — движение, свайп по экрану — камера. Кнопка 👁 меняет вид, ▾ сворачивает задание.','',3400);
 }
 
 // ---------- HUD live update ----------
 function updateHUDLive(t){
   // mission distance
   const el=$('mission-dist'); const target=activeTargetPoi();
-  if(el){ if(target){ const fx=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].x:player.x, fz=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].z:player.z; const txt=fmtDist(Math.hypot(target.x-fx,target.z-fz)); if(el.textContent!==txt) el.textContent=txt; } else { const s=currentStep(); if(s && s.type==='enterCar'){ if(el.textContent!=='Найдите авто') el.textContent='Найдите авто'; } } }
+  if(el){ if(player.inFlight){ el.style.display='none'; } else { el.style.display=''; if(target){ const fx=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].x:player.x, fz=player.inCar&&fleet[player.carIdx]?fleet[player.carIdx].z:player.z; const txt=fmtDist(Math.hypot(target.x-fx,target.z-fz)); if(el.textContent!==txt) el.textContent=txt; } else { const s=currentStep(); if(s && s.type==='enterCar'){ if(el.textContent!=='Найдите авто') el.textContent='Найдите авто'; } } } }
   // speedometer
   if(player.inCar && fleet[player.carIdx]){ const c=fleet[player.carIdx]; const kmh=Math.round(Math.abs(c.speed)*3.6); const sv=$('speed-val'); if(sv.textContent!==String(kmh)) sv.textContent=String(kmh); $('speed-bar-fill').style.width=clamp(Math.abs(c.speed)/28.5*100,0,100).toFixed(0)+'%'; $('speed-gear').textContent=c.speed<-0.3?'R':(Math.abs(c.speed)<0.15?'P':'D'); const sc=$('speed-car'); if(sc.textContent!==c.model) sc.textContent=c.model; }
   // prompts & nearby every frame (cheap)
@@ -615,14 +674,16 @@ function updateHUDLive(t){
 // ---------- debug / test API ----------
 function exposeDebugApi(){
   window.__K = {
-    W, state, player, cam, fleet, MISSIONS, colliders, ENV, camera, renderer, scene,
+    W, state, player, cam, fleet, MISSIONS, colliders, ENV, camera, renderer, scene, mapView, input,
     get phase(){ return ui.phase; }, get currentPOI(){ return currentPOI; }, get target(){ return activeTargetPoi(); }, get step(){ return currentStep(); }, get season(){ return seasonState; },
     now:()=>getMinskNow(), solar:()=>solarPosition(getMinskNow()),
     teleport(x,z,yaw=null){ player.x=x; player.z=z; player.y=0; player.vx=0; player.vz=0; resolveCircle(player,0.36); if(yaw!=null){ cam.yaw=yaw; } cam.look.set(player.x,1.55,player.z); },
     focusPoi(id){ const p=poiById(id); if(!p) return null; const base=(hashStr(id)%360)*DEG; let best=null; for(let k=0;k<16;k++){ const ang=base+k*0.39; for(const rr of [1.8,2.8,4.2,6.0,8.5]){ const t={x:p.x+Math.sin(ang)*rr,z:p.z+Math.cos(ang)*rr}; resolveCircle(t,0.4); const d=Math.hypot(t.x-p.x,t.z-p.z); if(d<(p.landmark?6.2:3.4) && isFreeSpot(t.x,t.z,0.25)){ best={x:t.x,z:t.z,ang,d}; break; } } if(best) break; } if(!best){ const t={x:p.x+0.9,z:p.z+0.9}; resolveCircle(t,0.4); best={x:t.x,z:t.z,ang:base,d:Math.hypot(t.x-p.x,t.z-p.z)}; } player.x=best.x; player.z=best.z; player.y=0; player.vx=0; player.vz=0; cam.yaw=best.ang; cam.pitch=0.18; cam.look.set(player.x,1.55,player.z); return {x:player.x,z:player.z,poi:p,dist:best.d}; },
     interact(){ if(currentPOI) interactWithPOI(currentPOI); },
     clickMain(){ const b=$('poi-main'); if(b) b.click(); return !!b; },
-    closeModal(){ closeModal(); }, openMap(){ openMapModal(false); }, begin:beginPlaying, pause:openPause, resume:resumeGame, reset:resetGame, save:saveGame,
+    closeModal(){ closeModal(); }, openMap(){ openMapModal(false); }, begin:beginPlaying, pause:openPause, resume:resumeGame, reset:resetGame, save:saveGame, flight, HOLIDAY, toggleView, jump:()=>jumpFromPlane(), startFlight:()=>startFlight(), ui,
+    get holiday(){ return HOLIDAY_DECOR?{trees:HOLIDAY_DECOR.trees.length,santa:!!HOLIDAY_DECOR.santa,santaActive:!!(HOLIDAY_DECOR.santa&&HOLIDAY_DECOR.santa.active),lampSprites:HOLIDAY_DECOR.lampSprites.length,star:!!HOLIDAY_DECOR.starSprite}:null; },
+    landNow(){ if(flight.active&&flight.phase==='chute'){ flight.y=0.1; } },
     carAt(x,z,ang=0){ if(!fleetMeshes) return -1; const idx=addFleetCar({type:'parked',x,z,angle:ang,speed:0,steer:0,color:'#c9cdd1',model:'Городской кроссовер',name:'Автомобиль',occupied:false}); /* dynamic resize unsupported; only call before fleet meshes */ return idx; },
     stats(){ return {buildings:W.meta.counts, colliders:colliders.length, fleet:fleet.length, dynamicCars:fleet.filter(c=>c.type==='ai').length, npcs:npcs.length, collected:state.collected.size, missionIdx:state.missionIdx, stepIdx:state.stepIdx, money:state.money, season:seasonState, el:ENV.solar?.elDeg}; }
   };
@@ -634,13 +695,12 @@ function frame(ts){
   requestAnimationFrame(frame);
   const t=performance.now(); let dt=(t-lastFrame)/1000; lastFrame=t; if(firstFrame){ dt=0.016; firstFrame=false; } dt=clamp(dt,0.001,0.05);
   if(ui.phase==='playing' && !isModalOpen()){
-    updatePlayer(dt); if(player.inCar) updatePlayerCar(dt); updateAICars(dt); updateNPCs(dt); updateCollectibles(); updateHUDLive(t);
-  } else if(ui.phase==='playing' && isModalOpen()){
-    // paused simulation while a modal is open; keep world visuals but freeze actors
+    if(player.inFlight){ updateFlight(dt); } else { updatePlayer(dt); if(player.inCar) updatePlayerCar(dt); updateCollectibles(); }
+    updateAICars(dt); updateNPCs(dt); updateHUDLive(t);
   }
   updateCamera(dt);
   if(t-envTimer>240){ envTimer=t; updateEnvironment(); }
-  updateClouds(dt); updateParticles(dt, seasonState, t/1000); animateWorldFX(dt, t/1000); audioUpdate(dt);
+  updateClouds(dt); updateParticles(dt, seasonState, t/1000); animateWorldFX(dt, t/1000); updateHoliday(dt, t/1000); audioUpdate(dt);
   if(ui.mapOpen && t-lastBigMapDraw>120){ lastBigMapDraw=t; if(!mapView.drag) drawBigMap(); }
   for(const k in input.pressed) input.pressed[k]=false;
   renderer.render(scene,camera);
@@ -652,11 +712,11 @@ async function initGame(){
     const now0=getMinskNow(); applySeason(now0.season,true); updateEnvironment(true);
     buildStaticWorld();
     setLoading(78,'Физика, коллизии и уличная мебель'); await tick(12);
-    initColliders(); player.x=SPAWN.x; player.z=SPAWN.z; initPlayer(); initParticles(); loadSave();
+    initColliders(); player.x=SPAWN.x; player.z=SPAWN.z; initPlayer(); initCockpit(); initParticles(); loadSave();
     { const tmp={x:player.x,z:player.z}; resolveCircle(tmp,0.4); player.x=tmp.x; player.z=tmp.z; if(!isFreeSpot(player.x,player.z,0.3)){ player.x=SPAWN.x; player.z=SPAWN.z; } }
     applySeason(seasonState,true);
     setLoading(84,'Автомобили, парковки и дорожное движение'); await tick(12);
-    buildCarGeos(); generateParkedCars(); spawnAICars(); initFleetMeshes();
+    buildCarGeos(); generateParkedCars(); spawnAICars(); initFleetMeshes(); initFlightActors();
     setLoading(90,'Жители и карта'); await tick(12);
     buildNPCs(); initMapBase(); setupInput(); setupUI(); updateHUDStats(); updateMissionUI(); updateEnvironment(true); exposeDebugApi();
     // initialize menu camera & sky
