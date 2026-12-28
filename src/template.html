@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0b1018">
+<title>Копище: Новая Боровая — 3D-игра в реальном масштабе</title>
+<meta name="description" content="3D-прогулка и открытый мир по реальной геометрии деревни Копище (Новая Боровая, Минский район): улицы, дома, частный сектор, костёл, школа, озеро, смена времён года и реальное время суток.">
+<meta property="og:title" content="Копище: Новая Боровая — 3D-игра">
+<meta property="og:description" content="Погуляйте и покатайтесь по 3D-копии Копище в масштабе 1:1. Реальные улицы и дома, 8 миссий, день и ночь по часам Минска, зима-весна-лето-осень.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d131c'/%3E%3Cpath d='M17 48V16h8v13l12-13h10L34 30l14 18H37L25 31v17z' fill='%23f5b642'/%3E%3C/svg%3E">
+<style>/*__FONTS__*/</style>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl" aria-label="3D-сцена Копище"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud" class="hidden" aria-live="off">
+    <div id="addr-layer"></div>
+
+    <section id="mission-card" class="glass">
+      <div class="mission-head">
+        <span id="mission-num" class="eyebrow">МИССИЯ 1 / 8</span>
+        <span id="mission-reward" class="reward-chip">+100 BYN</span>
+      </div>
+      <h2 id="mission-title">Добро пожаловать</h2>
+      <p id="mission-desc"></p>
+      <div class="mission-objective-row">
+        <span class="obj-dot"></span>
+        <span id="mission-objective">Осмотрите Главную площадь</span>
+      </div>
+      <div class="mission-foot">
+        <div id="mission-progress" class="progress-dots"></div>
+        <span id="mission-dist" class="dist-chip">0 м</span>
+      </div>
+    </section>
+
+    <div id="top-right">
+      <div class="status-row">
+        <div class="pill money-pill glass" title="Наличные">
+          <span class="pill-ico">BYN</span><span id="money">250</span>
+        </div>
+        <div class="pill planes-pill glass" title="Собранные бумажные самолётики">
+          <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M2 12l20-8-7 18-4-7-9-3z" fill="currentColor"/></svg>
+          <span id="planes">0/12</span>
+        </div>
+      </div>
+      <div id="env-chip" class="glass">
+        <div class="env-main"><span id="env-season-ico">❄</span><span id="env-season">Зима</span><span class="env-sep">·</span><span id="env-time">00:00</span></div>
+        <div class="env-sub"><span id="env-date">28 декабря</span><span class="env-sep">·</span><span id="env-sun">☀ 09:25 – 16:55</span></div>
+      </div>
+      <div id="minimap-wrap" class="glass">
+        <canvas id="minimap" width="440" height="440" aria-label="Миникарта"></canvas>
+        <div id="minimap-n">С</div>
+        <button id="btn-map-open" type="button" title="Открыть карту (M)">Карта</button>
+      </div>
+      <div id="location-chip" class="glass">
+        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z" fill="currentColor"/></svg>
+        <span id="location-text">Копище · Новая Боровая</span>
+      </div>
+    </div>
+
+    <div id="prompts"></div>
+
+    <div id="speedo" class="glass hidden">
+      <div class="speed-main"><span id="speed-val">0</span><span class="speed-unit">км/ч</span></div>
+      <div class="speed-sub"><span id="speed-gear">D</span><span class="speed-sep">·</span><span id="speed-car">Автомобиль</span></div>
+      <div class="speed-bar"><i id="speed-bar-fill"></i></div>
+    </div>
+
+    <div id="controls-card" class="glass">
+      <div class="ctrl-title">Управление</div>
+      <div class="ctrl-grid">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> ходьба / руль</span>
+        <span><kbd>Shift</kbd> бег</span><span><kbd>Space</kbd> прыжок / ручник</span>
+        <span><kbd>F</kbd> сесть в машину / выйти</span><span><kbd>E</kbd> взаимодействие</span>
+        <span><kbd>M</kbd> карта</span><span><kbd>Esc</kbd> пауза</span>
+      </div>
+    </div>
+
+    <div id="lock-hint" class="glass hidden">Кликните по сцене, чтобы вращать камеру мышью</div>
+    <button id="btn-pause" type="button" class="round-btn glass" title="Пауза (Esc)" aria-label="Пауза">
+      <svg viewBox="0 0 24 24" width="20" height="20"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg>
+    </button>
+
+    <div id="touch-controls">
+      <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
+      <div id="touch-buttons">
+        <button id="tb-e" type="button" class="tbtn accent">E</button>
+        <button id="tb-f" type="button" class="tbtn">F</button>
+        <button id="tb-jump" type="button" class="tbtn small">↑</button>
+        <button id="tb-sprint" type="button" class="tbtn small">»</button>
+      </div>
+    </div>
+  </div>
+
+  <section id="start-screen">
+    <div class="start-scrim"></div>
+    <div class="start-content">
+      <div class="start-topline">
+        <div class="brand-mark">К</div>
+        <div class="brand-text"><span>МИНСКИЙ РАЙОН</span><span>ДЕРЕВНЯ КОПИЩЕ · 53.958° N 27.665° E</span></div>
+      </div>
+      <div class="start-title-wrap">
+        <div class="start-kicker">3D-OPEN-WORLD В РЕАЛЬНОМ МАСШТАБЕ 1:1</div>
+        <h1>КОПИЩЕ</h1>
+        <div class="start-subtitle">НОВАЯ БОРОВАЯ <span>и старое Копище</span></div>
+      </div>
+      <p class="start-lead">Погуляйте по настоящим улицам и дворам, сядьте за руль и исследуйте всё Копище — от панельных кварталов и костёла Святого Франциска до тихой улицы Лопатина и частного сектора. Время суток и время года — как в Минске прямо сейчас.</p>
+
+      <div class="start-live">
+        <div class="live-card glass"><span class="live-ico" id="start-season-ico">❄</span><div><b id="start-season">Зима</b><small id="start-date">28 декабря, воскресенье</small></div></div>
+        <div class="live-card glass"><span class="live-ico">◷</span><div><b id="start-time">00:00</b><small>время в Минске (UTC+3)</small></div></div>
+        <div class="live-card glass"><span class="live-ico">☀</span><div><b id="start-sun">09:25 – 16:55</b><small>восход и закат сегодня</small></div></div>
+      </div>
+
+      <div class="start-actions">
+        <button id="btn-play" type="button" class="btn-primary">
+          <span>Играть</span>
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>
+        </button>
+        <button id="btn-start-map" type="button" class="btn-ghost">Карта Копище</button>
+        <button id="btn-start-help" type="button" class="btn-ghost">Как играть</button>
+      </div>
+
+      <div class="start-facts">
+        <div><b>1 382</b><span>здания по картам</span></div>
+        <div><b>4 912</b><span>участков улиц и дорожек</span></div>
+        <div><b>24 914</b><span>жителей — крупнейшее село Беларуси</span></div>
+        <div><b>8</b><span>миссий и 12 самолётиков</span></div>
+      </div>
+
+      <div class="start-foot">
+        <span>Данные карт © OpenStreetMap contributors (ODbL)</span>
+        <span>Референсы: newbor.by · Яндекс Карты · Wikimedia Commons</span>
+      </div>
+    </div>
+    <div class="start-credit">
+      <span id="start-credit-live">● LIVE · реальное время</span>
+      <span>Колёсико мыши — приближение камеры</span>
+    </div>
+  </section>
+
+  <section id="loading">
+    <div class="load-box">
+      <div class="load-logo">К</div>
+      <div class="load-title">КОПИЩЕ</div>
+      <div class="load-sub">Собираем Новую Боровую и старую деревню…</div>
+      <div class="load-track"><i id="load-bar"></i></div>
+      <div class="load-row"><span id="load-text">Загрузка геоданных</span><span id="load-pct">0%</span></div>
+      <div class="load-tip" id="load-tip">Копище — крупнейшее село Беларуси: здесь живёт 24 914 человек.</div>
+    </div>
+  </section>
+
+  <div id="modal-root" class="hidden" role="dialog" aria-modal="true"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="fade"></div>
+</div>
+
+<script>/*__THREE__*/</script>
+<script>/*__WORLD__*/</script>
+<script>/*__GAME__*/</script>
+</body>
+</html>
