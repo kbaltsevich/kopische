@@ -22,13 +22,13 @@ function initCockpit(){
   add(new THREE.BoxGeometry(1.75,0.075,0.1),das,0,0.29,-0.68,-0.08);
   // steering wheel with hands and sleeves
   cockpitWheel=new THREE.Group(); cockpitWheel.position.set(0,-0.205,-0.52); cockpitGroup.add(cockpitWheel);
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.195,0.03,12,30),leather); rim.castShadow=false; cockpitWheel.add(rim);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.195,0.03,6,16),leather); rim.castShadow=false; cockpitWheel.add(rim);
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.06,0.05,14),leather); hub.rotation.x=Math.PI/2; hub.position.z=0.0; cockpitWheel.add(hub);
   for(const a of [0,2.1,-2.1]){ const sp=new THREE.Mesh(new THREE.BoxGeometry(0.038,0.17,0.03),leather); sp.geometry=new THREE.BoxGeometry(0.038,0.17,0.03); sp.position.set(Math.sin(a)*0.09,Math.cos(a)*0.075,-0.005); sp.rotation.z=-a; cockpitWheel.add(sp); }
   const skin=playerMats.skin, coat=playerMats.coat;
   for(const s of [-1,1]){
-    const hand=new THREE.Mesh(new THREE.SphereGeometry(0.062,10,8),skin); hand.scale.set(1.15,0.95,0.85); hand.position.set(s*0.178,0.01,0.03); cockpitWheel.add(hand);
-    const fingers=new THREE.Mesh(new THREE.BoxGeometry(0.085,0.085,0.075),skin); fingers.position.set(s*0.182,0.0,0.075); fingers.rotation.z=s*0.25; cockpitWheel.add(fingers);
+    const hand=new THREE.Mesh(new THREE.BoxGeometry(0.135,0.12,0.16),skin); hand.position.set(s*0.178,0.01,0.03); cockpitWheel.add(hand);
+    const fingers=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.09,0.08),skin); fingers.position.set(s*0.182,0.0,0.095); fingers.rotation.z=s*0.25; cockpitWheel.add(fingers);
     const sleeve=new THREE.Mesh(new THREE.BoxGeometry(0.115,0.62,0.11),coat); sleeve.position.set(s*0.245,-0.31,0.16); sleeve.rotation.set(-0.9,0, s*0.28); cockpitWheel.add(sleeve);
     const cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.078,0.09,10),coat); cuff.position.set(s*0.205,-0.085,0.085); cuff.rotation.set(-0.75,0,s*0.22); cockpitWheel.add(cuff);
   }
@@ -95,36 +95,65 @@ const _humanMatCache = new Map();
 function matColor(hex, rough=0.86, metal=0.0){ const key=hex+'_'+rough+'_'+metal; let m=_humanMatCache.get(key); if(!m){ m=new THREE.MeshStandardMaterial({color:hex,roughness:rough,metalness:metal}); _humanMatCache.set(key,m); } return m; }
 const HUM_GEO = {};
 function humGeo(key, make){ if(!HUM_GEO[key]) HUM_GEO[key]=make(); return HUM_GEO[key]; }
+// LEGO x Minecraft minifig: every part is a brick (boxes + 8-sided cylinders only), with a cubic head,
+// pixel face, stepped voxel hair, LEGO studs and blocky C-shaped hands. Keeps the same animatable parts API.
 function createHumanoid(opts={}){
   const coat=opts.coat||'#3e8f83', pants=opts.pants||'#33404c', skin=opts.skin||'#e2b28d', hair=opts.hair||'#4a3426', shoes=opts.shoes||'#23262a', hatCol=opts.hat||'#f1b53f', scarfCol=opts.scarf||'#f2e7d5';
   const g=new THREE.Group();
-  const torsoMat=matColor(coat), pantsMat=matColor(pants), skinMat=matColor(skin,.72), hairMat=matColor(hair,.9), shoeMat=matColor(shoes,.6), hatMat=matColor(hatCol,.9), scarfMat=matColor(scarfCol,.92);
-  const torso=new THREE.Mesh(humGeo('torso',()=>new THREE.BoxGeometry(0.44,0.62,0.25)),torsoMat); torso.position.y=1.2; torso.castShadow=true; g.add(torso);
-  const shoulders=new THREE.Mesh(humGeo('shoulders',()=>new THREE.BoxGeometry(0.52,0.2,0.26)),torsoMat); shoulders.position.y=1.44; shoulders.castShadow=true; g.add(shoulders);
-  const hips=new THREE.Mesh(humGeo('hips',()=>new THREE.BoxGeometry(0.4,0.2,0.24)),pantsMat); hips.position.y=0.9; hips.castShadow=true; g.add(hips);
-  const neck=new THREE.Mesh(humGeo('neck',()=>new THREE.CylinderGeometry(0.07,0.08,0.1,8)),skinMat); neck.position.y=1.55; g.add(neck);
-  const head=new THREE.Group(); head.position.y=1.69; g.add(head);
-  const skull=new THREE.Mesh(humGeo('skull',()=>new THREE.SphereGeometry(0.15,12,10)),skinMat); skull.scale.set(0.95,1.08,0.96); skull.castShadow=true; head.add(skull);
-  const hairM=new THREE.Mesh(humGeo('hair',()=>new THREE.SphereGeometry(0.158,12,8,0,TAU,0,Math.PI*0.58)),hairMat); hairM.position.y=0.02; hairM.rotation.x=-0.12; head.add(hairM);
-  for(const sx of [-0.058,0.058]){ const eye=new THREE.Mesh(humGeo('eye',()=>new THREE.BoxGeometry(0.028,0.034,0.02)),matColor('#1d1a18',.4)); eye.position.set(sx,0.02,0.136); head.add(eye); }
-  const hat=new THREE.Mesh(humGeo('hat',()=>new THREE.SphereGeometry(0.168,12,8,0,TAU,0,Math.PI*0.52)),hatMat); hat.position.y=0.035; hat.castShadow=true; head.add(hat); const pom=new THREE.Mesh(humGeo('pom',()=>new THREE.SphereGeometry(0.055,8,6)),matColor('#fff5e0',.95)); pom.position.y=0.205; hat.add(pom);
-  const scarf=new THREE.Mesh(humGeo('scarf',()=>new THREE.TorusGeometry(0.115,0.052,8,14)),scarfMat); scarf.rotation.x=Math.PI/2; scarf.position.y=1.52; g.add(scarf);
-  const armL=new THREE.Group(), armR=new THREE.Group(); armL.position.set(-0.3,1.43,0); armR.position.set(0.3,1.43,0); g.add(armL,armR);
-  for(const [arm,sx] of [[armL,-1],[armR,1]]){ const upper=new THREE.Mesh(humGeo('arm',()=>new THREE.BoxGeometry(0.135,0.62,0.16)),torsoMat); upper.position.y=-0.3; upper.castShadow=true; arm.add(upper); const hand=new THREE.Mesh(humGeo('hand',()=>new THREE.SphereGeometry(0.068,8,6)),skinMat); hand.position.y=-0.63; arm.add(hand); }
-  const legL=new THREE.Group(), legR=new THREE.Group(); legL.position.set(-0.115,0.88,0); legR.position.set(0.115,0.88,0); g.add(legL,legR);
-  for(const leg of [legL,legR]){ const l=new THREE.Mesh(humGeo('leg',()=>new THREE.BoxGeometry(0.175,0.82,0.2)),pantsMat); l.position.y=-0.41; l.castShadow=true; leg.add(l); const shoe=new THREE.Mesh(humGeo('shoe',()=>new THREE.BoxGeometry(0.19,0.12,0.32)),shoeMat); shoe.position.set(0,-0.83,0.055); leg.add(shoe); }
-  g.traverse(o=>{ if(o.isMesh && o.castShadow===undefined) o.castShadow=true; });
+  // ABS-plastic LEGO materials: low roughness, colourful, flat/low-poly geometry
+  const torsoMat=matColor(coat,.52,.03), pantsMat=matColor(pants,.56,.02), skinMat=matColor(skin,.58,.01), hairMat=matColor(hair,.6,.02), shoeMat=matColor(shoes,.5,.06), hatMat=matColor(hatCol,.52,.03), scarfMat=matColor(scarfCol,.62,.01);
+  const eyeMat=matColor('#17181c',.35), mouthMat=matColor('#7c4436',.7), shirtMat=matColor('#f4f0e6',.55), beltMat=matColor('#242932',.5,.08);
+  // torso: a LEGO brick with a slightly wider shoulder plate, chest print and hips
+  const torso=new THREE.Mesh(humGeo('torso',()=>new THREE.BoxGeometry(0.46,0.60,0.26)),torsoMat); torso.position.y=1.18; torso.castShadow=true; g.add(torso);
+  const shoulders=new THREE.Mesh(humGeo('shoulders',()=>new THREE.BoxGeometry(0.58,0.16,0.29)),torsoMat); shoulders.position.y=1.44; shoulders.castShadow=true; g.add(shoulders);
+  const hips=new THREE.Mesh(humGeo('hips',()=>new THREE.BoxGeometry(0.45,0.16,0.27)),pantsMat); hips.position.y=0.88; hips.castShadow=true; g.add(hips);
+  const print=new THREE.Mesh(humGeo('print',()=>new THREE.BoxGeometry(0.17,0.21,0.025)),shirtMat); print.position.set(0.045,1.27,0.14); g.add(print);
+  const pocket=new THREE.Mesh(humGeo('pocket',()=>new THREE.BoxGeometry(0.12,0.12,0.025)),beltMat); pocket.position.set(-0.115,1.12,0.14); g.add(pocket);
+  const belt=new THREE.Mesh(humGeo('belt',()=>new THREE.BoxGeometry(0.47,0.055,0.275)),beltMat); belt.position.y=0.945; g.add(belt);
+  // neck + cubic Minecraft head with pixel face
+  const neck=new THREE.Mesh(humGeo('neck',()=>new THREE.BoxGeometry(0.15,0.09,0.15)),skinMat); neck.position.y=1.555; g.add(neck);
+  const head=new THREE.Group(); head.position.y=1.75; g.add(head);
+  const skull=new THREE.Mesh(humGeo('skull',()=>new THREE.BoxGeometry(0.34,0.34,0.34)),skinMat); skull.castShadow=true; head.add(skull);
+  for(const sx of [-0.074,0.074]){ const eye=new THREE.Mesh(humGeo('eye',()=>new THREE.BoxGeometry(0.046,0.062,0.022)),eyeMat); eye.position.set(sx,0.026,0.176); head.add(eye); }
+  const mouth=new THREE.Mesh(humGeo('mouth',()=>new THREE.BoxGeometry(0.08,0.028,0.022)),mouthMat); mouth.position.set(0,-0.074,0.176); head.add(mouth);
+  // stepped voxel hair + LEGO stud on top
+  const hairTop=new THREE.Mesh(humGeo('hairTop',()=>new THREE.BoxGeometry(0.385,0.12,0.385)),hairMat); hairTop.position.y=0.205; hairTop.castShadow=true; head.add(hairTop);
+  const hairBack=new THREE.Mesh(humGeo('hairBack',()=>new THREE.BoxGeometry(0.365,0.25,0.09)),hairMat); hairBack.position.set(0,-0.055,-0.17); head.add(hairBack);
+  for(const sx of [-1,1]){ const side=new THREE.Mesh(humGeo('hairSide',()=>new THREE.BoxGeometry(0.065,0.17,0.32)),hairMat); side.position.set(sx*0.188,0.055,-0.035); head.add(side); }
+  const fringe=new THREE.Mesh(humGeo('fringe',()=>new THREE.BoxGeometry(0.34,0.075,0.085)),hairMat); fringe.position.set(0,0.125,0.19); head.add(fringe);
+  const stud=new THREE.Mesh(humGeo('stud',()=>new THREE.BoxGeometry(0.14,0.055,0.14)),hairMat); stud.position.y=0.292; head.add(stud);
+  // LEGO knitted hat + blocky pom-pom
+  const hat=new THREE.Mesh(humGeo('hat',()=>new THREE.CylinderGeometry(0.215,0.235,0.17,8)),hatMat); hat.position.y=0.29; hat.castShadow=true; head.add(hat);
+  const pom=new THREE.Mesh(humGeo('pom',()=>new THREE.BoxGeometry(0.115,0.115,0.115)),matColor('#fff5e0',.55)); pom.position.y=0.135; hat.add(pom);
+  // scarf: a chunky brick around the neck
+  const scarf=new THREE.Mesh(humGeo('scarf',()=>new THREE.BoxGeometry(0.47,0.115,0.32)),scarfMat); scarf.position.y=1.515; g.add(scarf);
+  // arms: pivoted brick arms with cuff, blocky hand and C-shaped grip
+  const armL=new THREE.Group(), armR=new THREE.Group(); armL.position.set(-0.325,1.44,0); armR.position.set(0.325,1.44,0); g.add(armL,armR);
+  for(const [arm,sx] of [[armL,-1],[armR,1]]){
+    const upper=new THREE.Mesh(humGeo('arm',()=>new THREE.BoxGeometry(0.15,0.55,0.195)),torsoMat); upper.position.y=-0.265; upper.castShadow=true; arm.add(upper);
+    const cuff=new THREE.Mesh(humGeo('cuff',()=>new THREE.BoxGeometry(0.16,0.07,0.205)),shirtMat); cuff.position.y=-0.525; arm.add(cuff);
+    const hand=new THREE.Mesh(humGeo('hand',()=>new THREE.BoxGeometry(0.155,0.14,0.2)),skinMat); hand.position.y=-0.635; hand.castShadow=true; arm.add(hand);
+    const grip=new THREE.Mesh(humGeo('grip',()=>new THREE.BoxGeometry(0.065,0.085,0.11)),skinMat); grip.position.set(sx*-0.075,-0.655,0.08); arm.add(grip);
+  }
+  // legs: pivoted bricks with protruding shoe blocks
+  const legL=new THREE.Group(), legR=new THREE.Group(); legL.position.set(-0.124,0.86,0); legR.position.set(0.124,0.86,0); g.add(legL,legR);
+  for(const leg of [legL,legR]){
+    const l=new THREE.Mesh(humGeo('leg',()=>new THREE.BoxGeometry(0.195,0.68,0.235)),pantsMat); l.position.y=-0.34; l.castShadow=true; leg.add(l);
+    const shoe=new THREE.Mesh(humGeo('shoe',()=>new THREE.BoxGeometry(0.205,0.16,0.35)),shoeMat); shoe.position.set(0,-0.76,0.06); shoe.castShadow=true; leg.add(shoe);
+  }
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
   return {group:g, parts:{torso,head,armL,armR,legL,legR,hat,scarf,hips,shoulders}, mats:{coat:torsoMat,pants:pantsMat,skin:skinMat,hair:hairMat,shoes:shoeMat,hat:hatMat,scarf:scarfMat}};
 }
 let playerHairLong=null;
 function initPlayer(){
   const h=createHumanoid({coat:'#e26b36',pants:'#2b3442',hat:'#f3b63f',scarf:'#f1e6d2'}); playerRoot=h.group; playerParts=h.parts; playerMats=h.mats; playerHat=h.parts.hat; playerScarf=h.parts.scarf; scene.add(playerRoot);
-  // long hair / ponytail for the female character
+  // long voxel hair with a blocky ponytail for the female character (only bricks, LEGO/Minecraft style)
   playerHairLong=new THREE.Group(); const hm=playerMats.hair;
-  const back=new THREE.Mesh(new THREE.SphereGeometry(0.16,12,10),hm); back.scale.set(1.08,1.5,0.66); back.position.set(0,-0.13,-0.085); back.castShadow=true; playerHairLong.add(back);
-  for(const sx of [-1,1]){ const strand=new THREE.Mesh(new THREE.BoxGeometry(0.058,0.36,0.1),hm); strand.position.set(sx*0.148,-0.12,0.02); strand.rotation.z=sx*0.07; strand.castShadow=true; playerHairLong.add(strand); }
-  const tail=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),hm); tail.scale.set(0.82,2.5,0.82); tail.position.set(0,-0.47,-0.15); tail.rotation.x=0.28; tail.castShadow=true; playerHairLong.add(tail);
-  const tie=new THREE.Mesh(new THREE.TorusGeometry(0.062,0.022,6,12),playerMats.hat); tie.position.set(0,-0.33,-0.115); tie.rotation.x=1.1; playerHairLong.add(tie);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(0.39,0.42,0.12),hm); back.position.set(0,-0.2,-0.185); back.castShadow=true; playerHairLong.add(back);
+  for(const sx of [-1,1]){ const strand=new THREE.Mesh(new THREE.BoxGeometry(0.075,0.44,0.22),hm); strand.position.set(sx*0.19,-0.16,-0.07); strand.castShadow=true; playerHairLong.add(strand); }
+  const tail1=new THREE.Mesh(new THREE.BoxGeometry(0.17,0.2,0.16),hm); tail1.position.set(0,-0.46,-0.2); tail1.castShadow=true; playerHairLong.add(tail1);
+  const tail2=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.18,0.12),hm); tail2.position.set(0,-0.64,-0.22); tail2.castShadow=true; playerHairLong.add(tail2);
+  const tie=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.07,0.18),playerMats.hat); tie.position.set(0,-0.35,-0.19); playerHairLong.add(tie);
   playerHairLong.visible=false; playerParts.head.add(playerHairLong);
   playerRoot.position.set(player.x,terrainElev(player.x,player.z),player.z); playerRoot.rotation.y=player.rot;
   applyGender();
@@ -133,7 +162,7 @@ function applyGender(){
   if(!playerParts) return; const female=state.gender==='f';
   if(playerHairLong) playerHairLong.visible=female;
   const P=playerParts; P.torso.scale.set(female?0.9:1,1,female?0.92:1); P.shoulders.scale.set(female?0.86:1,1,female?0.92:1); P.hips.scale.set(female?0.96:1,1,female?0.96:1);
-  P.armL.position.x=female?-0.272:-0.3; P.armR.position.x=female?0.272:0.3; P.legL.position.x=female?-0.105:-0.115; P.legR.position.x=female?0.105:0.115;
+  P.armL.position.x=female?-0.295:-0.325; P.armR.position.x=female?0.295:0.325; P.legL.position.x=female?-0.112:-0.124; P.legR.position.x=female?0.112:0.124;
   setPlayerOutfit(seasonState||'summer');
 }
 function setPlayerOutfit(season){

@@ -28,7 +28,7 @@ const STYLE_SPECS = {
   garage_brick:{type:'garage',wall:'#9a6a54'}, garage_grey:{type:'garage',wall:'#8a8d90'},
   shed_wood:{type:'shed',wall:'#8b6b4f'}, shed_metal:{type:'shed',wall:'#7d858c'},
   parking_concrete:{type:'parking',wall:'#b4b6b5'}, parking_concrete2:{type:'parking',wall:'#9fa4a8'},
-  school_white:{type:'school',wall:'#eceeed',accent:'#e2a23b'}, school_green:{type:'school',wall:'#e8ece8',accent:'#73b25a'},
+  school_white:{type:'school',wall:'#e7ebec',accent:'#5b86ad'}, school_green:{type:'school',wall:'#e8ece8',accent:'#73b25a'},
   school_blue:{type:'school',wall:'#e6ebf0',accent:'#4e8fc0'}, school_yellow:{type:'school',wall:'#efece2',accent:'#e7bf45'},
   kg_yellow:{type:'kg',wall:'#f2e3a4',accent:'#f08b3e'}, kg_green:{type:'kg',wall:'#cfe4b5',accent:'#f2b63c'},
   kg_orange:{type:'kg',wall:'#f1c19f',accent:'#58a9c4'}, kg_blue:{type:'kg',wall:'#bcdcec',accent:'#f4c84a'},
@@ -56,6 +56,14 @@ function rgba(hex,a){ const c=new THREE.Color(hex); return `rgba(${Math.round(c.
 function makeTex(w,h,draw,linear){
   const c=document.createElement('canvas'); c.width=w; c.height=h; const x=c.getContext('2d'); draw(x,w,h);
   const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace = linear?THREE.NoColorSpace:THREE.SRGBColorSpace; t.anisotropy=ANISO; return t;
+}
+// LEGO / Minecraft style pixel-art texture: painters draw in their usual 256-unit space, but the canvas is 64x64
+// and sampled with NEAREST, so every window, panel and brick becomes a chunky 4-pixel voxel block.
+function makePixelTex(draw){
+  const c=document.createElement('canvas'); c.width=32; c.height=32; const x=c.getContext('2d');
+  x.imageSmoothingEnabled=false; x.scale(0.125,0.125); draw(x);
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.colorSpace=THREE.SRGBColorSpace;
+  t.magFilter=THREE.NearestFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.anisotropy=Math.min(2,ANISO); return t;
 }
 function speckle(x,W,H,colors,count,rng,minS=1,maxS=3,alpha=0.25){
   for(let i=0;i<count;i++){
@@ -426,10 +434,11 @@ function makeFacadeMaterial(themeName, variant, spec, accentMode, seed){
   const type = spec.type==='panel' ? 'panel' : spec.type;
   const drawA = (x)=>{ x._em=false; if(type==='panel') paintPanel(x,spec,accentMode,seed); else if(type==='base') paintBase(x,spec.base,seed); else FACADE_PAINTERS[type](x,spec,seed); };
   const drawE = (x)=>{ x._em=true; if(type==='panel') paintPanelEmissive(x,spec,accentMode,seed); else if(type==='base') paintBase(x,spec.base,seed); else FACADE_PAINTERS[type](x,spec,seed); };
-  const map = makeTex(256,256,(x)=>{ x._em=false; if(type==='panel') paintPanel(x,spec,accentMode,seed); else if(type==='base') paintBase(x,spec.base,seed); else FACADE_PAINTERS[type](x,spec,seed); return; });
-  const em = makeTex(256,256,(x)=>{ x._em=true; if(type==='panel') paintPanelEmissive(x,spec,accentMode,seed); else if(type==='base') paintBase(x,spec.base,seed); else FACADE_PAINTERS[type](x,spec,seed); return; });
-  // remove custom flag after drawing
-  const mat = new THREE.MeshStandardMaterial({ map, emissiveMap:em, emissive:0xffffff, emissiveIntensity:0, roughness: type==='panel'?0.78:(type==='storefront'||type==='office'?0.55:0.86), metalness: type==='office'||type==='storefront'?0.14:0.02 });
+  const map = makePixelTex((x)=>{ x._em=false; if(type==='panel') paintPanel(x,spec,accentMode,seed); else if(type==='base') paintBase(x,spec.base,seed); else FACADE_PAINTERS[type](x,spec,seed); });
+  const em = makePixelTex((x)=>{ x._em=true; if(type==='panel') paintPanelEmissive(x,spec,accentMode,seed); else if(type==='base') paintBase(x,spec.base,seed); else FACADE_PAINTERS[type](x,spec,seed); });
+  // LEGO-like glossy plastic on panel / storefront facades, matte on plaster and brick
+  const plastic = type==='panel' || (type==='lowrise' && PANEL_PALETTES[themeName]);
+  const mat = new THREE.MeshStandardMaterial({ map, emissiveMap:em, emissive:0xffffff, emissiveIntensity:0, roughness: plastic?0.58:(type==='storefront'||type==='office'?0.5:0.8), metalness: plastic?0.08:(type==='office'||type==='storefront'?0.14:0.02) });
   mat.userData.glow = type==='storefront'?1.45:(type==='office'?1.0:(type==='panel'?1.0:0.82));
   mat.name = 'facade_'+variant;
   FACADE_MATS.push(mat);

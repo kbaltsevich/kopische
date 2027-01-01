@@ -676,11 +676,28 @@ function handlePlayClick(){
   if(!state.gender){ openCharacterChooser(true); return; }
   beginPlaying();
 }
+// LEGO x Minecraft minifig avatars for the character chooser: strictly rectangular bricks (SVG <rect> only)
 function characterAvatarSvg(kind){
   const female=kind==='f';
-  return female
-    ? `<svg viewBox="0 0 140 170" width="140" height="170" aria-hidden="true"><ellipse cx="70" cy="158" rx="44" ry="8" fill="rgba(0,0,0,.35)"/><path d="M42 70c0-24 12-40 28-40s28 16 28 40l-4 38H46z" fill="#5a3d2b"/><rect x="52" y="122" width="15" height="34" rx="6" fill="#303648"/><rect x="73" y="122" width="15" height="34" rx="6" fill="#303648"/><rect x="48" y="150" width="23" height="10" rx="4" fill="#202328"/><rect x="69" y="150" width="23" height="10" rx="4" fill="#202328"/><path d="M46 84c8-8 40-8 48 0l6 48c-16 8-44 8-60 0z" fill="#d8506a"/><rect x="61" y="78" width="18" height="12" rx="5" fill="#e6b590"/><circle cx="70" cy="60" r="20" fill="#eec09a"/><path d="M48 58c0-18 10-28 22-28s22 10 22 28c-7-9-15-12-22-12s-15 3-22 12z" fill="#5a3d2b"/><path d="M70 30c9 0 17 6 19 16-8-3-15-4-22-2-4 1-8 1-12-1 4-8 9-13 15-13z" fill="#f3ede2"/><circle cx="70" cy="18" r="8" fill="#f3ede2"/><path d="M52 91l-9 35" stroke="#d8506a" stroke-width="12" stroke-linecap="round"/><path d="M88 91l9 35" stroke="#d8506a" stroke-width="12" stroke-linecap="round"/><circle cx="42" cy="130" r="6" fill="#eec09a"/><circle cx="98" cy="130" r="6" fill="#eec09a"/><path d="M48 97c14 6 30 6 44 0" stroke="#f2b84b" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`
-    : `<svg viewBox="0 0 140 170" width="140" height="170" aria-hidden="true"><ellipse cx="70" cy="158" rx="44" ry="8" fill="rgba(0,0,0,.35)"/><rect x="52" y="122" width="15" height="34" rx="6" fill="#2b3442"/><rect x="73" y="122" width="15" height="34" rx="6" fill="#2b3442"/><rect x="48" y="150" width="23" height="10" rx="4" fill="#202328"/><rect x="69" y="150" width="23" height="10" rx="4" fill="#202328"/><path d="M45 84c9-8 41-8 50 0l7 48c-18 8-46 8-64 0z" fill="#e26b36"/><rect x="61" y="78" width="18" height="12" rx="5" fill="#e2b28d"/><circle cx="70" cy="60" r="20" fill="#e7b58f"/><path d="M50 56c0-16 9-26 20-26s20 10 20 26c-6-7-13-9-20-9s-14 2-20 9z" fill="#4a3426"/><path d="M48 48c2-14 11-22 22-22s20 8 22 22c-8-5-14-7-22-7s-14 2-22 7z" fill="#f3b63f"/><circle cx="70" cy="22" r="7" fill="#fff5e0"/><path d="M51 91l-8 35" stroke="#e26b36" stroke-width="12" stroke-linecap="round"/><path d="M89 91l8 35" stroke="#e26b36" stroke-width="12" stroke-linecap="round"/><circle cx="43" cy="130" r="6" fill="#e2b28d"/><circle cx="97" cy="130" r="6" fill="#e2b28d"/><path d="M49 95c13 6 29 6 42 0" stroke="#f1e6d2" stroke-width="8" fill="none" stroke-linecap="round"/></svg>`;
+  const R=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`;
+  const eyes=R(57,67,4,6,'#1d1a18')+R(79,67,4,6,'#1d1a18')+R(66,78,8,3,'#7c4436');
+  const body=female
+    ? R(50,108,14,36,'#333a4a')+R(76,108,14,36,'#333a4a')+R(47,142,20,8,'#202328')+R(73,142,20,8,'#202328')
+      +R(40,92,10,34,'#d8506a')+R(90,92,10,34,'#d8506a')+R(39,124,12,10,'#e6b590')+R(89,124,12,10,'#e6b590')
+      +R(46,86,48,46,'#d8506a')+R(52,92,36,26,'#e1687c')+R(66,96,8,16,'#f4f0e6')+R(46,82,48,9,'#f2b84b')
+      +R(50,46,40,38,'#eec09a')+eyes
+      +R(44,50,8,42,'#5a3d2b')+R(88,50,8,42,'#5a3d2b')+R(46,36,48,14,'#5a3d2b')+R(60,28,20,10,'#5a3d2b')
+      +R(48,26,40,14,'#f3ede2')+R(50,18,36,9,'#f3ede2')+R(63,11,10,8,'#f3ede2')+R(60,54,20,8,'#f3ede2')
+      +R(62,85,16,10,'#e6b590')
+    : R(51,108,15,34,'#2b3442')+R(74,108,15,34,'#2b3442')+R(47,140,22,9,'#202328')+R(71,140,22,9,'#202328')
+      +R(37,90,11,34,'#e26b36')+R(92,90,11,34,'#e26b36')+R(36,122,13,10,'#e2b28d')+R(91,122,13,10,'#e2b28d')
+      +R(45,84,50,42,'#e26b36')+R(52,90,36,24,'#ef8a4c')+R(64,96,10,14,'#f4f0e6')+R(55,104,12,10,'#263241')
+      +R(48,80,44,8,'#f1e6d2')
+      +R(50,48,40,36,'#e6b48e')+eyes
+      +R(46,46,48,10,'#4a3426')+R(46,38,48,14,'#f3b63f')+R(40,48,16,6,'#f3b63f')+R(63,27,14,11,'#fff5e0')
+      +R(62,84,16,9,'#e2b28d');
+  const shadow=R(24,155,92,8,'rgba(0,0,0,.32)');
+  return `<svg viewBox="0 0 140 170" width="140" height="170" aria-hidden="true" shape-rendering="crispEdges">${shadow}${body}</svg>`;
 }
 function openCharacterChooser(first=false){
   const cur=state.gender;
@@ -749,7 +766,9 @@ function exposeDebugApi(){
 let lastFrame=0, envTimer=0, firstFrame=true;
 function frame(ts){
   requestAnimationFrame(frame);
-  const t=performance.now(); let dt=(t-lastFrame)/1000; lastFrame=t; if(firstFrame){ dt=0.016; firstFrame=false; } dt=clamp(dt,0.001,0.05);
+  // Max step 0.1 s: on slow GPUs (10-20 fps) the game keeps real-time pacing instead of falling into slow motion;
+  // all movement/camera/physics smoothing is exponential or sub-stepped, so larger steps stay stable.
+  const t=performance.now(); let dt=(t-lastFrame)/1000; lastFrame=t; if(firstFrame){ dt=0.016; firstFrame=false; } dt=clamp(dt,0.001,0.1);
   if(ui.phase==='playing' && !isModalOpen()){
     if(player.inFlight){ updateFlight(dt); } else { updatePlayer(dt); if(player.inCar) updatePlayerCar(dt); updateCollectibles(); }
     updateAICars(dt); updateNPCs(dt); updateHUDLive(t);

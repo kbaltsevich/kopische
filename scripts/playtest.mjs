@@ -22,6 +22,8 @@ const doPoi=async(id,label)=>{ const f=await focus(id); await page.waitForTimeou
 let s=await st(); check('start state (girl chosen)', s.phase==='playing'&&s.m===0&&s.s===0&&s.target==='main_square'&&s.gender==='f', JSON.stringify(s));
 const terrain=await page.evaluate(()=>({...__K.terrain.info, square:+__K.terrain.elev(-367,-28).toFixed(1), lake:+__K.terrain.elev(833.6,635.3).toFixed(1), airfield:+__K.terrain.elev(-1080,420).toFixed(1), highest:+__K.terrain.elev(1660,-760).toFixed(1), mesh:!!window.__terrainMesh}));
 check('real SRTM terrain integrated (58 m relief, ~90 m grid)', terrain.min<=-28&&terrain.max>=30&&terrain.mesh&&terrain.airfield-terrain.lake>25&&terrain.highest-terrain.lake>40, JSON.stringify(terrain));
+const lego=await page.evaluate(()=>window.__legoStats||null);
+check('LEGO x Minecraft kit: roof studs, entrances, signs and 21V parking podium', !!lego&&lego.studs>1500&&lego.entrances>120&&lego.signs>=130&&lego.parking21v===true&&lego.pSigns>=3, JSON.stringify(lego));
 check('welcome step', await doPoi('main_square','welcome')); s=await st(); check('mission 1 complete', s.m===1&&s.money===400&&s.modal, JSON.stringify(s)); await page.screenshot({path:path.join(outDir,'01-mission-complete.png')}); await page.evaluate(()=>__K.closeModal()); await page.waitForTimeout(350);
 // 2. coffee + kostel
 check('coffee buy step', await doPoi('prosta_kava','coffee')); s=await st(); check('coffee step', s.m===1&&s.s===1&&s.money===395, JSON.stringify(s)); await page.evaluate(()=>__K.closeModal()); await page.waitForTimeout(300);

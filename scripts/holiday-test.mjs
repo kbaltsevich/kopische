@@ -23,7 +23,7 @@ async function openDemo(date,time){ const ctx=await browser.newContext({viewport
       return window.__santaInfo||null; }); }
   // look toward Santa using exposed data if available
   let sd=await page.evaluate(()=>window.__santaDebug?window.__santaDebug():null);
-  for(let i=0;i<30;i++){ const cur=await page.evaluate(()=>window.__santaDebug?window.__santaDebug():null); if(cur && cur.t/cur.dur>0.43 && cur.t/cur.dur<0.8){ sd=cur; break; } await page.waitForTimeout(500); }
+  for(let i=0;i<75;i++){ const cur=await page.evaluate(()=>window.__santaDebug?window.__santaDebug():null); if(cur && cur.t/cur.dur>0.43 && cur.t/cur.dur<0.8){ sd=cur; break; } await page.waitForTimeout(500); }
   if(sd){ for(let k=0;k<3;k++){ const cur=await page.evaluate(()=>window.__santaDebug?window.__santaDebug():null); if(cur) sd=cur; await page.evaluate((sd)=>{ const p=__K.player; const dx=sd.x-p.x, dz=sd.z-p.z; __K.cam.yaw=Math.atan2(-dx,-dz); const horiz=Math.hypot(dx,dz); __K.cam.pitch=Math.max(-0.55,Math.min(0.4,Math.atan2(sd.y-2.6,horiz)-0.62)); __K.cam.targetDist=8; __K.cam.curDist=8; },sd); await page.waitForTimeout(320); }
     await page.screenshot({path:path.join(outDir,'03-santa-flight.png')}); check('Santa position above ground', sd.y>40&&sd.t/sd.dur>0.3, JSON.stringify({y:sd.y,f:(sd.t/sd.dur).toFixed(2)})); }
   await ctx.close();

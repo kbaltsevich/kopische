@@ -195,6 +195,13 @@ for(const b of rawB){
     // «Спортивный центр Новой Боровой» (Commons 34): saturated blue volume with orange side
     rec.t='sport_blue';
   }
+  if(kind==='apartment' && /Подгорная/.test(street) && house==='21В'){
+    // Yandex Maps panorama + photos: grey/white panel tower with orange inserts, built on a resident parking podium
+    rec.t='grey_orange'; rec.base='dark'; rec.accent=1; rec.parkingPodium=1;
+  }
+  if(kind==='parking') rec.parkingHouse=1;
+  // Yandex panorama of Авиационная улица (2026): Средняя школа № 1 is a light grey/white panel building with blue-grey accents
+  if(kind==='school' && Math.hypot(rec.c[0]-267, rec.c[1]-342)<170){ rec.t='school_white'; rec.roof='flat'; }
   buildings.push(rec);
 }
 // building spatial index
@@ -489,7 +496,20 @@ const curatedExtra=[
  {name:'Mousse kids',cat:'cafe',ll:[27.660435,53.963943],kind:'cafe',cuisine:'детское кафе',addr:'Авиационная ул., 16'},
  {name:'Кто все эти люди?',cat:'cafe',ll:[27.658379,53.960544],kind:'cafe',cuisine:'кофе',addr:'Авиационная ул., 31'},
  {name:'PilliGreen',cat:'cafe',ll:[27.661691,53.956565],kind:'cafe',cuisine:'веганское кафе',addr:'Небесная ул., 10'},
- {name:'Кофебулочная breadbutter',cat:'cafe',ll:[27.667011,53.952424],kind:'bakery',cuisine:'выпечка, кофе',addr:'ул. Леонардо да Винчи, 2'}
+ {name:'Кофебулочная breadbutter',cat:'cafe',ll:[27.667011,53.952424],kind:'bakery',cuisine:'выпечка, кофе',addr:'ул. Леонардо да Винчи, 2'},
+ // Verified in Yandex Maps (browser, 01.01.2027): house Подгорная 21В — Wildberries, Пауза (закрыта), автомобильная парковка для резидентов
+ {name:'Wildberries',cat:'shop',ll:[27.675477,53.960523],kind:'convenience',addr:'Подгорная ул., 21В'},
+ {name:'Пауза',cat:'cafe',ll:[27.67535,53.96049],kind:'cafe',cuisine:'кофе',addr:'Подгорная ул., 21В'},
+ {name:'Парковка 21В',cat:'service',ll:[27.6752,53.96044],kind:'parking',addr:'Подгорная ул., 21В'}
+];
+// Yandex Maps names for OSM schools/kindergartens (browser check 01.01.2027)
+const POI_RENAME=[
+ [/Дзіцячы сад №5|Дзінасад/i,'Детский сад № 5 «Диносад»'],
+ [/Дзіцячы сад №4|Алоўкі/i,'Детский сад № 4'],
+ [/Дзіцячы сад №3|Космас/i,'Детский сад № 3 «Космос»'],
+ [/Сярэдняя школа №2/i,'Средняя школа № 2 д. Копище'],
+ [/Дзіцячы сад № 2|Жоўтая жырафа/i,'Детский сад № 2 «Жёлтый жираф»'],
+ [/^Дзіцячы сад в\. Копішча$/i,'Детский сад (ул. Лопатина, 20)']
 ];
 for(const ce of curatedExtra){
   const [x,z]=proj(ce.ll[0],ce.ll[1]); if(!inExt(x,z))continue;
@@ -511,6 +531,8 @@ function pushOutOfBuildings(x,z,pad=2.5){
   }
   return [r1(bx),r1(bz)];
 }
+// apply Yandex Maps names
+for(const p of pois){ for(const [re,nm] of POI_RENAME){ if(re.test(p.name)){ p.name=nm; break; } } }
 // resolve POIs to buildings; move inside-building POIs to entrances
 for(const p of pois){
   p.x0=p.x; p.z0=p.z;

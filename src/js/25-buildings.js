@@ -128,8 +128,129 @@ function nearestRoadPointForBuilding(b){
   if(!road) road=nearestRoadInfo(b.c[0],b.c[1], 70);
   return road;
 }
+// ============================================================================
+//  LEGO x Minecraft building kit: chunky plastic bricks, roof studs, entrances,
+//  pixel door numbers, toy fences, parking podiums and "P" signs.
+// ============================================================================
+const _legoMats={};
+function legoColorMat(hex, rough=0.52, metal=0.04){
+  const key='lego_'+String(hex).replace('#','')+'_'+rough;
+  if(!_legoMats[key]){ const m=new THREE.MeshStandardMaterial({color:hex,roughness:rough,metalness:metal}); m.name=key; MATS[key]=m; _legoMats[key]=m; }
+  return key;
+}
+function ensureLegoMats(){
+  const pal={legoWhite:'#f3f1ea',legoBlack:'#262a2e',legoRed:'#c8372e',legoBlue:'#2e6db4',legoYellow:'#f2c230',legoGreen:'#3d9558',legoOrange:'#e6782b',legoGrey:'#8d939a',legoDarkGrey:'#4c525a',legoLightGrey:'#c9cdd1',legoConcrete:'#b4b8bb',legoGlass:'#223445',legoPurple:'#6a2d8f',legoAsphalt:'#3d4349',legoBrickRed:'#a44a39',legoCream:'#ece4d2',legoFenceGreen:'#3f7c5a'};
+  for(const [k,c] of Object.entries(pal)){ const key=legoColorMat(c, k==='legoGlass'?0.25:0.52, k==='legoGlass'?0.15:0.04); MATS[k]=_legoMats[key]; }
+}
+const DIGIT_PIXELS={1:[[1,1,0],[0,1,0],[0,1,0],[0,1,0],[1,1,1]],2:[[1,1,1],[0,0,1],[1,1,1],[1,0,0],[1,1,1]],3:[[1,1,1],[0,0,1],[1,1,1],[0,0,1],[1,1,1]],4:[[1,0,1],[1,0,1],[1,1,1],[0,0,1],[0,0,1]],5:[[1,1,1],[1,0,0],[1,1,1],[0,0,1],[1,1,1]],6:[[1,1,1],[1,0,0],[1,1,1],[1,0,1],[1,1,1]]};
+let LEGO_ENTRANCE_TOTAL=0;
+// Pixel entrance-number plaques: one crisp 32x24 canvas texture per digit (1-6) instead of dozens of boxes.
+const _digitMats={};
+function legoDigitMat(d){
+  if(_digitMats[d]) return _digitMats[d];
+  const bits=DIGIT_PIXELS[d]||DIGIT_PIXELS[1], c=document.createElement('canvas'); c.width=32; c.height=24; const x=c.getContext('2d');
+  x.fillStyle='#f3f1ea'; x.fillRect(0,0,32,24); x.fillStyle='#c3c7cc'; x.fillRect(0,0,32,1); x.fillRect(0,23,32,1); x.fillRect(0,0,1,24); x.fillRect(31,0,1,24);
+  x.fillStyle='#2a2f36'; const px=4, x0=10, y0=2;
+  for(let r=0;r<5;r++) for(let cc=0;cc<3;cc++) if(bits[r][cc]) x.fillRect(x0+cc*px, y0+r*px, px, px);
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace; tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.anisotropy=4;
+  const mat=new THREE.MeshStandardMaterial({map:tex,roughness:0.55,metalness:0.02}); mat.name='legoDigit'+d; MATS[mat.name]=mat; _digitMats[d]=mat; return mat;
+}
+function themeAccent(theme, kind){
+  if(PANEL_PALETTES[theme]) return PANEL_PALETTES[theme][1];
+  const spec=STYLE_SPECS[theme]; if(spec&&spec.accent) return spec.accent; if(spec&&spec.wall&&(kind==='school'||kind==='kindergarten')) return spec.wall; return '#e6782b';
+}
+// Chunky LEGO entrance portals on the street-facing facade: brick door, accent frame, awning, step and pixel number.
+function addLegoEntrances(b, pts, ob, fh, theme){
+  if(!['apartment','school','kindergarten','clinic','hospital','lowrise','retail','commercial'].includes(b.k)) return;
+  const road=nearestRoadPointForBuilding(b); if(!road) return;
+  const ca=Math.cos(ob.a), sa=Math.sin(ob.a); const Wp=(u,v)=>[ob.x+u*ca-v*sa, ob.z+u*sa+v*ca];
+  const du=(road.x-ob.x)*ca+(road.z-ob.z)*sa, dv=-(road.x-ob.x)*sa+(road.z-ob.z)*ca;
+  const sideU=Math.abs(du)/ob.hw >= Math.abs(dv)/ob.hd; const sgn=sideU?(du>=0?1:-1):(dv>=0?1:-1);
+  const len=(sideU?ob.hd:ob.hw)*2;
+  let n=1; if(b.k==='apartment') n=Math.max(1,Math.min(6,Math.round(len/24))); else n=Math.max(1,Math.min(4,Math.round(len/20)));
+  if(b.k==='lowrise'||b.k==='retail'||b.k==='commercial') n=Math.min(n,2);
+  const accMat=legoColorMat(themeAccent(theme,b.k),0.46,0.05);
+  const portal=1.9;
+  // wall frame: n = outward wall normal, t = tangent along the wall (right-handed so t x up = n), ang = addBox yaw with local +x = t, local +z = n
+  const nx=sideU?ca*sgn:-sa*sgn, nz=sideU?sa*sgn:ca*sgn, tx=nz, tz=-nx, ang=Math.atan2(nx,nz);
+  for(let i=0;i<n;i++){
+    const s=n===1?0:(-len/2 + len*(i+0.5)/n); const P=sideU?Wp(sgn*(ob.hw+0.03), s):Wp(s, sgn*(ob.hd+0.03));
+    // alt = offset along the wall from the entrance axis, off = offset outward from the wall, sx = width, sy = height, sz = depth
+    const put=(mat, alt, y, off, sx, sy, sz)=>{ addBox(mat, P[0]+tx*alt+nx*off, y, P[1]+tz*alt+nz*off, sx, sy, sz, ang, 1.5); };
+    // dark glass door
+    put('legoGlass', 0, 1.12, 0.055, portal-0.5, 2.2, 0.14);
+    // accent brick jambs + header
+    put(accMat, -(portal/2), 1.3, 0.15, 0.2, 2.56, 0.3);
+    put(accMat, (portal/2), 1.3, 0.15, 0.2, 2.56, 0.3);
+    put(accMat, 0, 2.64, 0.15, portal+0.5, 0.24, 0.3);
+    // awning: accent top plate + white underside
+    put(accMat, 0, 2.83, 0.55, portal+0.7, 0.15, 1.2);
+    put('legoWhite', 0, 2.745, 0.55, portal+0.5, 0.07, 1.0);
+    // step and pixel-number plaque on the awning fascia (front face of the awning is at off 1.15)
+    put('legoLightGrey', 0, 0.07, 0.55, portal+0.55, 0.14, 1.1);
+    put('legoWhite', 0, 2.86, 1.19, 0.5, 0.32, 0.08);
+    LEGO_ENTRANCE_TOTAL++;
+    // single textured pixel-number quad on the outer face of the white plate (2 triangles instead of 15 boxes)
+    { const d=Math.min(6,i+1), mat=legoDigitMat(d).name; const cx=P[0]+nx*1.233, cz=P[1]+nz*1.233, cy=2.86, hw=0.245, hh=0.155;
+      const a=[cx-tx*hw,cy-hh,cz-tz*hw], bb=[cx+tx*hw,cy-hh,cz+tz*hw], cc=[cx+tx*hw,cy+hh,cz+tz*hw], dd=[cx-tx*hw,cy+hh,cz-tz*hw];
+      addQuadN(mat, a,bb,cc,dd, [0,0],[1,0],[1,1],[0,1], [nx,0,nz], cx, cz); }
+  }
+}
+// Colourful LEGO corner bricks + chunky base plate at the foot of the building.
+function addLegoTrim(b, ob, theme){
+  if(!['apartment','commercial','school','kindergarten','clinic','hospital','retail'].includes(b.k)) return;
+  const ca=Math.cos(ob.a), sa=Math.sin(ob.a), rot=-ob.a; const Wp=(u,v)=>[ob.x+u*ca-v*sa, ob.z+u*sa+v*ca];
+  const accentHex=themeAccent(theme,b.k); const acc=legoColorMat(accentHex,0.46,0.05);
+  if(b.k==='apartment'||b.k==='commercial'){
+    for(const su of [-1,1]) for(const sv of [-1,1]){ const q=Wp(su*(ob.hw-0.04), sv*(ob.hd-0.04)); addBox(acc, q[0], b.h/2, q[1], 0.42, b.h, 0.42, rot, 1.6); }
+  }
+  const beltMat=(b.k==='school'||b.k==='kindergarten')?acc:'legoLightGrey'; const bh=0.34, bo=0.12;
+  for(const sv of [-1,1]){ const q=Wp(0, sv*(ob.hd+bo/2)); addBox(beltMat, q[0], bh/2, q[1], 2*ob.hw+0.62, bh, bo, rot, 2.0); }
+  for(const su of [-1,1]){ const q=Wp(su*(ob.hw+bo/2), 0); addBox(beltMat, q[0], bh/2, q[1], bo, bh, 2*ob.hd+0.62, rot, 2.0); }
+}
+// LEGO studs on roofs: rows of chunky square studs on flat roofs and on the ridge of gable roofs.
+const LEGO_STUD_CAP=9000;
+let LEGO_STUD_TOTAL=0;
+function addLegoRoofStuds(b, ob){
+  if(LEGO_STUD_TOTAL>=LEGO_STUD_CAP) return; if(b.k==='canopy'||b.k==='church'||b.k==='industrial'||b.k==='parking') return;
+  const ca=Math.cos(ob.a), sa=Math.sin(ob.a), rot=-ob.a; const Wp=(u,v)=>[ob.x+u*ca-v*sa, ob.z+u*sa+v*ca];
+  let mat; if(b.rc&&MATS[b.rc]) mat=b.rc; else if(typeof b.rc==='string'&&b.rc[0]==='#') mat=legoColorMat(b.rc,0.62,0.02); else mat='roofFlat';
+  const put=(u,v,y)=>{ const q=Wp(u,v); addBox(mat, q[0], y, q[1], 0.36, 0.11, 0.36, rot, 1.2); LEGO_STUD_TOTAL++; };
+  if(b.roof==='gable'){
+    const rise=clamp(Math.min(ob.hw,ob.hd)*0.64,1.0,4.5), ridge=b.h+rise+0.13; const n=Math.max(2,Math.min(6,Math.floor(ob.hw*2/1.7)));
+    for(let i=0;i<n&&LEGO_STUD_TOTAL<LEGO_STUD_CAP;i++){ const u=-ob.hw*0.62+1.24*ob.hw*(n===1?0.5:i/(n-1)); put(u,0,ridge); }
+    return;
+  }
+  const top=b.h+0.15; let sp=1.95, inset=0.95, maxN=28;
+  if(b.k==='apartment'||b.k==='commercial'){ sp=Math.max(3.1,Math.min(ob.hw,ob.hd)*0.62); inset=1.35; maxN=8; }
+  else if(['lowrise','school','kindergarten','retail','hospital','clinic','sports','townhouse'].includes(b.k)){ sp=2.6; inset=1.15; maxN=18; }
+  const hu=Math.max(0,ob.hw-inset), hv=Math.max(0,ob.hd-inset); const nu=Math.floor((hu*2)/sp)+1, nv=Math.floor((hv*2)/sp)+1; if(nu*nv<1) return;
+  const stepU=nu>1?(hu*2)/(nu-1):0, stepV=nv>1?(hv*2)/(nv-1):0; let cnt=0;
+  for(let iu=0;iu<nu&&cnt<maxN;iu++) for(let iv=0;iv<nv&&cnt<maxN;iv++){ if(LEGO_STUD_TOTAL>=LEGO_STUD_CAP) return; put(-hu+iu*stepU, -hv+iv*stepV, top); cnt++; }
+}
+let _pSignMats={};
+function parkingSignMat(label){
+  const key=label||'P'; if(_pSignMats[key]) return _pSignMats[key];
+  const c=document.createElement('canvas'); c.width=256; c.height=320; const x=c.getContext('2d');
+  x.fillStyle='#1560c4'; x.fillRect(0,0,256,320); x.strokeStyle='#f4f7fb'; x.lineWidth=14; x.strokeRect(10,10,236,300);
+  x.fillStyle='#fff'; x.font='900 176px Unbounded, Arial'; x.textAlign='center'; x.textBaseline='middle'; x.fillText('P',128,128);
+  x.font='800 24px Manrope, Arial'; x.fillText(label||'ПАРКОВКА',128,268);
+  const tex=new THREE.CanvasTexture(c); tex.colorSpace=THREE.SRGBColorSpace;
+  const mat=new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false}); _pSignMats[key]=mat; return mat;
+}
+function addPSignAt(x,z,yaw,label,w=1.45,h=1.8,gy=null){
+  const G=new THREE.Group(); G.position.set(x, gy!=null?gy:terrainElev(x,z), z); G.rotation.y=yaw; scene.add(G);
+  const cy=2.2+h/2-0.25;
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(w,h),parkingSignMat(label)); board.position.set(0,cy,0.055); G.add(board);
+  const back=new THREE.Mesh(new THREE.BoxGeometry(w+0.12,h+0.12,0.08),MATS.legoDarkGrey||MATS.metalDark); back.position.set(0,cy,-0.01); G.add(back);
+  const pole=new THREE.Mesh(new THREE.BoxGeometry(0.12,2.25,0.12),MATS.legoGrey||MATS.metalGrey); pole.position.y=1.12; G.add(pole);
+  const base=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.12,0.62),MATS.legoConcrete||MATS.stoneGrey); base.position.y=0.06; G.add(base);
+  return G;
+}
+
 function buildOneBuilding(b){
   if(b.k==='church') return; // custom landmarks
+  ensureLegoMats();
   const pts0=b.p; let pts=pts0.slice();
   if(signedArea2(pts)>0) pts.reverse(); // clockwise: outward normal = (-dz, dx)
   const ob=obb2D(pts);
@@ -163,6 +284,8 @@ function buildOneBuilding(b){
       }
     }
   }
+  if(!b.parkingPodium){ addLegoTrim(b, ob, theme); addLegoEntrances(b, pts, ob, fh, theme); }
+  addLegoRoofStuds(b, ob);
   // house / townhouse door
   if(b.k==='house'||b.k==='townhouse'){
     const spec=STYLE_SPECS[theme]||{}; const doorMat=spec.door==='#22262b'||spec.pat==='wood'||hashStr('d'+b.id)%2 ? (hashStr('dd'+b.id)%3===0?'doorRed':'doorWood') : 'doorDark';
@@ -200,31 +323,70 @@ function addBalconies(b, pts, fh, ob){
 
 // ---------- shop / cafe signs on real buildings ----------
 function buildSigns(){
-  const cats=new Set(['cafe','shop','pharmacy','bank','post','clinic','sport']);
+  ensureLegoMats();
+  const cats=new Set(['cafe','shop','pharmacy','bank','post','clinic','sport','school']);
   const perB={}; let count=0;
-  const cands=W.pois.filter(p=>!p.landmark && cats.has(p.cat) && p.bid>=0 && p.x>PLAY.minX+40 && p.x<PLAY.maxX-40 && p.z>PLAY.minZ+40 && p.z<PLAY.maxZ-40).sort((a,b)=>(b.prio||0)-(a.prio||0));
-  const palette={cafe:['#2c2118','#f4c56a','☕'],shop:['#173a2c','#f1f5ec','🛒'],pharmacy:['#f3f7f3','#2e8b57','✚'],bank:['#142c4a','#f2d17a','◎'],post:['#1c4f94','#ffffff','✉'],clinic:['#eef6f6','#277e86','✚'],sport:['#1a2b3d','#8fe3d9','▲']};
+  const palette={cafe:['#2c2118','#f4c56a','☕'],shop:['#173a2c','#f1f5ec','🛒'],pharmacy:['#f3f7f3','#2e8b57','✚'],bank:['#142c4a','#f2d17a','◎'],post:['#1c4f94','#ffffff','✉'],clinic:['#eef6f6','#277e86','✚'],sport:['#1a2b3d','#8fe3d9','▲'],school:['#173a6e','#ffd766','Ш'],kg:['#f6c544','#1f6f8b','☺']};
+  const brandPal=(nm,cat)=>{ const s=nm.toLowerCase();
+    if(/wildberries/.test(s)) return ['#481173','#ffffff','W'];
+    if(/соседи/.test(s)) return ['#1c7a45','#ffffff','С'];
+    if(/гиппо|gippo/.test(s)) return ['#d9422b','#ffffff','Г'];
+    if(/prosta kava/.test(s)) return ['#1f3d33','#f0dfbd','☕'];
+    if(/пауза/.test(s)) return ['#2a211c','#f2c078','☕'];
+    if(/хлебсоль/.test(s)) return ['#5b3a24','#f4e6c8','Х'];
+    if(/беларусбанк/.test(s)) return ['#1f7a4d','#ffffff','Б'];
+    if(/детский сад|диносад/.test(s)) return palette.kg;
+    if(/школа/.test(s)) return palette.school;
+    return palette[cat]||['#1d2530','#fff','•'];
+  };
+  // Yandex Maps (browser check 01.01.2027): official names of schools and kindergartens on their real buildings
+  const instByAddr={
+    'Городецкая улица, 14':['Средняя школа № 197','school'],
+    'улица Гинтовта, 22':['Средняя школа № 202','school'],
+    'улица Лопатина, 20':['Детский сад','kg'],
+    'улица Артёма Микояна, 1А':['Детский сад № 2 «Жёлтый жираф»','kg'],
+    'улица Амелии Эрхарт, 3':['Детский сад № 4','kg'],
+    'улица Михаила Миля, 1':['Детский сад № 3 «Космос»','kg'],
+    'улица Амелии Эрхарт, 4':['Детский сад № 5 «Диносад»','kg']
+  };
+  const catOf=p=>p.cat==='school' ? (/сад|диносад/i.test(p.name)?'kg':'school') : p.cat;
+  const inBounds=(x,z)=>x>PLAY.minX+40&&x<PLAY.maxX-40&&z>PLAY.minZ+40&&z<PLAY.maxZ-40;
+  const cands=[];
+  for(const p of W.pois){ if(p.landmark||p.bid<0||!inBounds(p.x,p.z)) continue; const k=catOf(p); if(!cats.has(p.cat)&&k!=='kg') continue; cands.push({...p,_cat:k}); }
+  for(const b of W.buildings){ if(b.k!=='school'&&b.k!=='kindergarten') continue; const m=instByAddr[b.addr]; if(m) cands.push({id:'inst_'+b.id,name:m[0],cat:m[1],_cat:m[1],x:b.c[0],z:b.c[1],bid:b.id,prio:22}); }
+  // Средняя школа № 1 (Авиационная, 2) — nearest school building to the school landmark
+  { let best=-1,bd=140; for(let i=0;i<W.buildings.length;i++){ const b=W.buildings[i]; if(b.k!=='school') continue; const d=Math.hypot(b.c[0]-267,b.c[1]-342); if(d<bd){bd=d;best=i;} }
+    if(best>=0){ const b=W.buildings[best]; cands.push({id:'inst_school1',name:'Средняя школа № 1',cat:'school',_cat:'school',x:b.c[0],z:b.c[1],bid:b.id,prio:22}); } }
+  cands.sort((a,b)=>(b.prio||0)-(a.prio||0));
+  const seenInst=new Set();
   for(const p of cands){
-    if(count>=96) break; const b=W.buildings[p.bid]; if(!b||b.k==='church') continue;
-    if(perB[b.id]>=3) continue;
+    if(count>=200) break; const b=W.buildings[p.bid]; if(!b||b.k==='church') continue;
+    if(perB[b.id]>=5) continue;
+    const podium=!!b.parkingPodium;
     const pts=b.p; let area2=signedArea2(pts); let sgn=area2>0?-1:1; // for clockwise (neg) outward = (-dz,dx)
-    // choose nearest point on any edge to POI
-    let best=1e9, bi=0, bt=0, bmx=0, bmz=0;
-    for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length]; const dx=c[0]-a[0], dz=c[1]-a[1], l2=dx*dx+dz*dz; let t=l2?((p.x-a[0])*dx+(p.z-a[1])*dz)/l2:0; t=clamp(t,0.12,0.88); const qx=a[0]+dx*t, qz=a[1]+dz*t; const d=Math.hypot(qx-p.x,qz-p.z); if(d<best){best=d;bi=i;bt=t;} }
+    // choose nearest point on any edge to POI (for synthetic school signs avoid duplicates on the same building/name)
+    let best=1e9, bi=0, bt=0;
+    for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length]; const dx=c[0]-a[0], dz=c[1]-a[1], l2=dx*dx+dz*dz; let t=l2?((p.x-a[0])*dx+(p.z-a[1])*dz)/l2:0; if(String(p.id).startsWith('inst_')&&p.cat!=='kg'&&p.x===b.c[0]) t=0.5; t=clamp(t,0.12,0.88); const qx=a[0]+dx*t, qz=a[1]+dz*t; const d=Math.hypot(qx-p.x,qz-p.z); if(d<best){best=d;bi=i;bt=t;} }
     const A=pts[bi], C=pts[(bi+1)%pts.length]; const dx=C[0]-A[0], dz=C[1]-A[1], L=Math.hypot(dx,dz); if(L<4.0) continue;
     let nx=-dz/L*sgn, nz=dx/L*sgn; // outward
-    // ensure it points away from centroid
     if((A[0]+dx*bt-b.c[0])*nx+(A[1]+dz*bt-b.c[1])*nz < 0){ nx=-nx; nz=-nz; }
-    const qx=A[0]+dx*bt+nx*0.11, qz=A[1]+dz*bt+nz*0.11;
-    const y = Math.min(b.h-0.9, Math.max(2.55, (b.k==='apartment'?2.62:(b.fh||3.2)*0.86)));
-    const nm=p.name.replace(/[«»"]/g,'').trim(); const sw=clamp(nm.length*0.215+1.0, 2.2, 5.2), sh=0.72;
-    const tex=makeSignTexture(nm,p.cat,palette[p.cat]||['#1d2530','#fff','•']);
+    const nm=p.name.replace(/[«»"]/g,'').trim(); const key=b.id+'|'+nm; if(seenInst.has(key)) continue; seenInst.add(key);
+    // Signs of the residential tower Подгорная 21В sit on the outer parking podium fascia (Yandex panorama / photos)
+    const offN=podium?4.98:0.11; const qx=A[0]+dx*bt+nx*offN, qz=A[1]+dz*bt+nz*offN;
+    let y = Math.min(b.h-0.9, Math.max(2.55, (b.k==='apartment'?2.62:(b.fh||3.2)*0.86)));
+    if(podium) y=6.85; else if(b.k==='school'||b.k==='kindergarten') y=Math.min(b.h-0.8,3.9);
+    const sw=podium?clamp(nm.length*0.27+1.2,2.6,6.4):clamp(nm.length*0.215+1.0, 2.2, 5.2), sh=podium?0.88:0.72;
+    const tex=makeSignTexture(nm,p._cat,brandPal(nm,p._cat));
     const mat=new THREE.MeshBasicMaterial({map:tex, toneMapped:false, fog:true}); mat.name='sign_'+p.id;
     const geo=new THREE.PlaneGeometry(sw,sh);
-    const mesh=new THREE.Mesh(geo,mat); mesh.position.set(qx,terrainElev(qx,qz)+y,qz); mesh.rotation.y=Math.atan2(nx,nz); mesh.matrixAutoUpdate=false; mesh.updateMatrix(); mesh.renderOrder=2;
+    const mesh=new THREE.Mesh(geo,mat); mesh.position.set(qx,terrainElev(qx,qz)+y,qz); mesh.rotation.y=Math.atan2(nx,nz);
+    // chunky LEGO backing plate for the sign
+    const back=new THREE.Mesh(new THREE.BoxGeometry(sw+0.14,sh+0.14,0.08),MATS.legoDarkGrey||MATS.metalDark); back.position.set(qx,terrainElev(qx,qz)+y,qz); back.rotation.y=Math.atan2(nx,nz); back.translateZ(-0.045); back.matrixAutoUpdate=false; back.updateMatrix(); scene.add(back);
+    mesh.matrixAutoUpdate=false; mesh.updateMatrix(); mesh.renderOrder=2;
     scene.add(mesh); signMeshes.push(mesh);
     perB[b.id]=(perB[b.id]||0)+1; count++;
   }
+  window.__signCount=count;
 }
 function makeSignTexture(text, cat, pal){
   const c=document.createElement('canvas'); c.width=512; c.height=96; const x=c.getContext('2d');
@@ -234,7 +396,7 @@ function makeSignTexture(text, cat, pal){
   // icon
   x.fillStyle=pal[1]; x.font='700 46px Manrope, Arial'; x.textBaseline='middle'; x.textAlign='center'; x.fillText(pal[2]||'•', 48, 50);
   x.fillStyle=pal[1]; x.font='800 46px Manrope, Arial'; x.textAlign='left'; let fs=46; x.font=`800 ${fs}px Manrope, Arial`;
-  while(x.measureText(text).width>398 && fs>26){ fs-=2; x.font=`800 ${fs}px Manrope, Arial`; }
+  while(x.measureText(text).width>398 && fs>20){ fs-=2; x.font=`800 ${fs}px Manrope, Arial`; }
   x.fillText(text, 92, 52);
   const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=ANISO; return t;
 }
@@ -290,7 +452,8 @@ function buildTrees(){
   const list=W.trees; const dec=[], con=[];
   list.forEach((t,i)=>{ (t[2]==='conifer'?con:dec).push(i); });
   const trunkGeo=new THREE.CylinderGeometry(0.13,0.22,1,6); trunkGeo.translate(0,0.5,0);
-  const blobGeo=new THREE.IcosahedronGeometry(1,1), blobGeoLo=new THREE.IcosahedronGeometry(1,0); const coneGeo=new THREE.ConeGeometry(1,1,8); coneGeo.translate(0,0.5,0);
+  // voxel / LEGO trees: cubic leaf blocks and 4-sided low-poly conifer pyramids (Minecraft-like silhouettes)
+  const blobGeo=new THREE.BoxGeometry(1.35,1.3,1.35), blobGeoLo=new THREE.BoxGeometry(1.1,1.1,1.1); const coneGeo=new THREE.ConeGeometry(1,1,4); coneGeo.translate(0,0.5,0);
   const trunkMat=new THREE.MeshStandardMaterial({color:'#5b4a3a',roughness:.95});
   const leafMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.88,metalness:0,flatShading:true});
   const conMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:.9,metalness:0,flatShading:true});
@@ -298,7 +461,7 @@ function buildTrees(){
   const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,list.length); trunks.castShadow=true; trunks.receiveShadow=true;
   const decLayers=[0,1,2].map((l)=>{ const m=new THREE.InstancedMesh(l===0?blobGeo:blobGeoLo,leafMat,dec.length); m.castShadow=true; m.receiveShadow=false; return m; });
   const conLayers=[0,1].map(()=>{ const m=new THREE.InstancedMesh(coneGeo,conMat,con.length); m.castShadow=true; m.receiveShadow=false; return m; });
-  const snowDec=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),snowMat,dec.length); snowDec.castShadow=false; snowDec.visible=false;
+  const snowDec=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),snowMat,dec.length); snowDec.castShadow=false; snowDec.visible=false;
   const snowCon=new THREE.InstancedMesh(coneGeo,snowMat,con.length); snowCon.castShadow=false; snowCon.visible=false;
   const dummy=new THREE.Object3D();
   const hash=hashStr;
@@ -685,6 +848,119 @@ function buildLandmarksAndExtras(){
 }
 
 // ---------- mission marker & collectibles ----------
+// ============================================================================
+//  Parkings, LEGO P-signs and school/kindergarten fences (Yandex Maps + photos)
+// ============================================================================
+function buildSpecialParkings(){
+  ensureLegoMats();
+  const b=W.buildings.find(x=>x.k==='apartment'&&x.house==='21В'&&/Подгорная/.test(x.street||''));
+  if(!b) return;
+  const ob=obb2D(b.p); const ca=Math.cos(ob.a), sa=Math.sin(ob.a), rot=-ob.a; const Wp=(u,v)=>[ob.x+u*ca-v*sa, ob.z+u*sa+v*ca];
+  const hu0=ob.hw, hv0=ob.hd, ring=4.6, hu=hu0+ring, hv=hv0+ring, H=6.25;
+  // 2-level resident parking podium on which the tower stands (Подгорная 21В, Yandex Maps: «Автомобильная парковка», underground/resident parking)
+  for(const yy of [3.02,H]){ const q=Wp(0,0); addBox('legoConcrete', q[0], yy, q[1], 2*hu, 0.28, 2*hv, rot, 3.0); }
+  for(const yy of [0.22,3.02,H-0.14]){ const mat=yy===H-0.14?'legoOrange':'legoGrey';
+    for(const sv of [-1,1]){ const q=Wp(0,sv*hv); addBox(mat, q[0], yy, q[1], 2*hu+0.34, 0.42, 0.36, rot, 2.2); }
+    for(const su of [-1,1]){ const q=Wp(su*hu,0); addBox(mat, q[0], yy, q[1], 0.36, 0.42, 2*hv+0.34, rot, 2.2); }
+  }
+  const colsU=Math.max(2,Math.round(2*hu/5.2)), colsV=Math.max(2,Math.round(2*hv/5.2));
+  for(let i=0;i<=colsU;i++){ const u=-hu+(2*hu)*i/colsU; for(const sv of [-1,1]){ const q=Wp(u,sv*hv); addBox('legoConcrete', q[0], H/2, q[1], 0.48, H, 0.48, rot, 2.2); } }
+  for(let iv=1;iv<colsV;iv++){ const v=-hv+(2*hv)*iv/colsV; for(const su of [-1,1]){ const q=Wp(su*hu,v); addBox('legoConcrete', q[0], H/2, q[1], 0.48, H, 0.48, rot, 2.2); } }
+  // roof-deck parapet: white LEGO bricks with an orange cap
+  const pH=1.0;
+  for(const sv of [-1,1]){ let q=Wp(0,sv*hv); addBox('legoLightGrey', q[0], H+pH/2, q[1], 2*hu+0.34, pH, 0.26, rot, 2.4); q=Wp(0,sv*hv); addBox('legoOrange', q[0], H+pH+0.09, q[1], 2*hu+0.40, 0.18, 0.32, rot, 2.4); }
+  for(const su of [-1,1]){ let q=Wp(su*hu,0); addBox('legoLightGrey', q[0], H+pH/2, q[1], 0.26, pH, 2*hv+0.34, rot, 2.4); q=Wp(su*hu,0); addBox('legoOrange', q[0], H+pH+0.09, q[1], 0.32, 0.18, 2*hv+0.40, rot, 2.4); }
+  // low-poly LEGO cars on both parking decks
+  const carCols=['legoRed','legoBlue','legoWhite','legoYellow','legoGreen','legoGrey','legoOrange'];
+  const putCar=(u,v,alongU,deckY,ci)=>{ const q=Wp(u,v); const body=carCols[ci%carCols.length]; const bodyMat=body;
+    if(alongU){ addBox(bodyMat,q[0],deckY+0.42,q[1],3.9,0.62,1.72,rot,1.5); addBox('legoGlass',q[0],deckY+0.93,q[1],2.05,0.48,1.55,rot,1.5); addBox(bodyMat,q[0],deckY+1.21,q[1],1.95,0.10,1.58,rot,1.5); }
+    else { addBox(bodyMat,q[0],deckY+0.42,q[1],1.72,0.62,3.9,rot,1.5); addBox('legoGlass',q[0],deckY+0.93,q[1],1.55,0.48,2.05,rot,1.5); addBox(bodyMat,q[0],deckY+1.21,q[1],1.58,0.10,1.95,rot,1.5); }
+  };
+  let ci=0; for(const deckY of [3.16,6.39]){
+    for(const sv of [-1,1]) for(const k of [-1,1]) putCar(k*hu0*0.45, sv*(hv0+ring/2), true, deckY, ci++);
+    for(const su of [-1,1]) for(const k of [-1,1]) putCar(su*(hu0+ring/2), k*hv0*0.45, false, deckY, ci++);
+  }
+  // street-facing side: resident parking portal, boom barrier and big P sign over the parapet
+  const road=nearestRoadPointForBuilding(b)||{x:ob.x+12,z:ob.z};
+  const dx=road.x-ob.x, dz=road.z-ob.z, du=dx*ca+dz*sa, dv=-dx*sa+dz*ca;
+  const sideU=Math.abs(du)/hu0>=Math.abs(dv)/hv0; const sgn=sideU?(du>=0?1:-1):(dv>=0?1:-1);
+  const nx=sideU?sgn*ca:-sgn*sa, nz=sideU?sgn*sa:sgn*ca;
+  const face=sideU?Wp(sgn*hu,0):Wp(0,sgn*hv);
+  const fx=face[0]+nx*0.35, fz=face[1]+nz*0.35, gy=terrainElev(fx,fz), yaw=Math.atan2(nx,nz);
+  // big LEGO P boards on all four faces of the parking podium (clearly readable as parking from any street)
+  for(const [uu,vv,bnx,bnz] of [[-hu,0,-ca,-sa],[hu,0,ca,sa],[0,-hv,sa,-ca],[0,hv,-sa,ca]]){
+    const q=Wp(uu,vv), px=q[0]+bnx*0.36, pz=q[1]+bnz*0.36, py=terrainElev(px,pz)+H-0.25, byaw=Math.atan2(bnx,bnz);
+    const G=new THREE.Group(); G.position.set(px,py,pz); G.rotation.y=byaw; scene.add(G);
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(2.25,2.8),parkingSignMat('ПАРКИНГ 21В')); board.position.set(0,0,0.07); G.add(board);
+    G.add(L_box(2.41,2.96,0.12,MATS.legoDarkGrey,0,0,-0.01,0,false));
+  }
+  // small P sign above the boom barrier on the road-facing side
+  { const G=new THREE.Group(); G.position.set(face[0]+nx*0.55, terrainElev(face[0],face[1])+3.05, face[1]+nz*0.55); G.rotation.y=yaw; scene.add(G);
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(1.35,1.7),parkingSignMat('P')); board.position.set(0,0,0.07); G.add(board);
+    G.add(L_box(1.47,1.82,0.1,MATS.legoDarkGrey,0,0,-0.01,0,false)); }
+  // boom barrier across the parking entry (chunky red/white LEGO beam on a yellow post)
+  const tx=-nz, tz=nx; const bx=face[0]+nx*0.9, bz=face[1]+nz*0.9;
+  for(let k=-1;k<=1;k++){ addBox(k===0?'legoWhite':'legoRed', bx+tx*k*1.45, 1.08, bz+tz*k*1.45, sideU?0.12:1.42, 0.14, sideU?1.42:0.12, rot, 1.5); }
+  addBox('legoYellow', bx+tx*2.38, 0.66, bz+tz*2.38, 0.28, 1.32, 0.28, rot, 1.5);
+  addBox('legoDarkGrey', bx+tx*2.38, 0.18, bz+tz*2.38, 0.5, 0.36, 0.5, rot, 1.5);
+  // surface guest parking in front of the podium (as seen on the Yandex panorama of Подгорная 21В)
+  const off=hu+7.8; const lotC=sideU?Wp(sgn*off,0):Wp(0,sgn*off);
+  let lotOk=lotC[0]>PLAY.minX+14&&lotC[0]<PLAY.maxX-14&&lotC[1]>PLAY.minZ+14&&lotC[1]<PLAY.maxZ-14;
+  const cs=sideU?[Wp(sgn*(off+4.2),-7.4),Wp(sgn*(off+4.2),7.4),Wp(sgn*(off-4.2),-7.4),Wp(sgn*(off-4.2),7.4)]:[Wp(-4.2,sgn*(off+7.4)),Wp(4.2,sgn*(off+7.4)),Wp(-4.2,sgn*(off-7.4)),Wp(4.2,sgn*(off-7.4))];
+  for(const q of cs){ if(pointInBuildingFast(q[0],q[1],1.2)>=0){ lotOk=false; break; } }
+  if(lotOk){
+    addBox('legoAsphalt', lotC[0], 0.06, lotC[1], sideU?15.8:9.0, 0.10, sideU?9.0:15.8, rot, 3.5);
+    for(let k=0;k<=6;k++){ const s=-7.5+k*2.5; const q=sideU?Wp(sgn*off+s,0):Wp(0,sgn*off+s); addBox('legoWhite', q[0], 0.135, q[1], sideU?0.12:7.4, 0.028, sideU?7.4:0.12, rot, 2); }
+    for(let k=0;k<4;k++){ const s=-6.25+k*2.5; if(sideU) putCar(sgn*off+s, 0, false, 0.15, k+2); else putCar(0, sgn*off+s, true, 0.15, k+2); }
+    // P sign at the lot corner by the podium
+    const sp=sideU?Wp(sgn*(off+3.3),7.9):Wp(7.9,sgn*(off+3.3)); addPSignAt(sp[0],sp[1],yaw,'ПАРКОВКА 21В',1.2,1.5);
+  }
+}
+function buildParkingLotsLego(){
+  ensureLegoMats();
+  // stall lines on the largest OSM parking lots + authentic blue "P" signs (LEGO style)
+  const lots=W.parkings.filter(p=>p.a>260&&Math.hypot((p.p[0][0]+p.p[2][0])/2+80,(p.p[0][1]+p.p[2][1])/2)<1000).sort((a,b)=>b.a-a.a).slice(0,46);
+  let signs=0;
+  for(const pk of lots){
+    const ob=obb2D(pk.p); if(ob.hw<3.2||ob.hd<2.6) continue; const ca=Math.cos(ob.a), sa=Math.sin(ob.a), rot=-ob.a; const Wp=(u,v)=>[ob.x+u*ca-v*sa, ob.z+u*sa+v*ca];
+    const rows=ob.hd>8.5?[-ob.hd+2.8,0,ob.hd-2.8]:(ob.hd>5?[-ob.hd+2.4,ob.hd-2.4]:[0]);
+    let lines=0; for(const v of rows){ for(let u=-ob.hw+1.5;u<=ob.hw-1.5&&lines<42;u+=2.7){ const q=Wp(u,v); if(!pointInPolyFast(q[0],q[1],pk.p)) continue; addBox('legoWhite', q[0], 0.232, q[1], 0.12, 0.03, 4.8, rot, 2); lines++; } }
+    if(signs<22 && pk.a>420){ const rd=nearestDriveRoadInfo(ob.x,ob.z,90)||nearestRoadInfo(ob.x,ob.z,90); if(rd){ let dx=rd.x-ob.x,dz=rd.z-ob.z; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l;
+      // nearest point on the OBB boundary toward the road
+      const lu=dx*ca+dz*sa, lv=-dx*sa+dz*ca; const tu=Math.abs(lu)>0.001?ob.hw/Math.abs(lu):1e9, tv=Math.abs(lv)>0.001?ob.hd/Math.abs(lv):1e9; const t=Math.min(tu,tv);
+      const sx=ob.x+dx*(t+1.5), sz=ob.z+dz*(t+1.5); if(isFreeSpot(sx,sz,0.7)&&pointInBuildingFast(sx,sz,0.8)<0){ addPSignAt(sx,sz,Math.atan2(dx,dz),'ПАРКОВКА',1.15,1.45); signs++; } } }
+  }
+}
+function buildParkingHouseSigns(){
+  // roof/facade P boards on the 15 OSM parking garages
+  let n=0;
+  for(const b of W.buildings){ if(b.k!=='parking'||n>=18) continue; const road=nearestRoadPointForBuilding(b); if(!road) continue; const ob=obb2D(b.p); const ca=Math.cos(ob.a), sa=Math.sin(ob.a);
+    let best=1e9,bi=0,bt=0; for(let i=0;i<b.p.length;i++){ const a=b.p[i],c=b.p[(i+1)%b.p.length]; const dx=c[0]-a[0],dz=c[1]-a[1],l2=dx*dx+dz*dz; let t=l2?((road.x-a[0])*dx+(road.z-a[1])*dz)/l2:0; t=clamp(t,0.15,0.85); const qx=a[0]+dx*t,qz=a[1]+dz*t; const d=Math.hypot(qx-road.x,qz-road.z); if(d<best){best=d;bi=i;bt=t;} }
+    const A=b.p[bi],C=b.p[(bi+1)%b.p.length]; const dx=C[0]-A[0],dz=C[1]-A[1],L=Math.hypot(dx,dz); if(L<3) continue; let area2=signedArea2(b.p), sgn=area2>0?-1:1; let nx=-dz/L*sgn,nz=dx/L*sgn; if((A[0]+dx*bt-b.c[0])*nx+(A[1]+dz*bt-b.c[1])*nz<0){ nx=-nx; nz=-nz; }
+    const qx=A[0]+dx*bt+nx*0.25,qz=A[1]+dz*bt+nz*0.25; const y=Math.min(b.h-1.2,3.2);
+    const G=new THREE.Group(); G.position.set(qx,terrainElev(qx,qz)+y,qz); G.rotation.y=Math.atan2(nx,nz); scene.add(G);
+    G.add(L_box(2.0,2.5,0.12,MATS.legoDarkGrey,0,0,-0.02,0,false));
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(1.85,2.32),parkingSignMat('ПАРКИНГ')); board.position.set(0,0,0.055); G.add(board);
+    n++;
+  }
+}
+function buildInstitutionFences(){
+  ensureLegoMats();
+  // LEGO brick fences around school / kindergarten land parcels (open at driveways), OSM land polygons
+  const mats=['legoCream','legoLightGrey'];
+  for(const l of W.land){ if(l.c!=='education'||l.a<700||!l.p||l.p.length<3) continue; const p=l.p; const c=centroid2(p); if(Math.hypot(c[0],c[1])>1100) continue;
+    let total=0, k=0;
+    for(let i=0;i<p.length;i++){ const a=p[i], b=p[(i+1)%p.length]; const dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz); if(L<0.5) continue; const n=Math.max(1,Math.round(L/3.0)); const ux=dx/L, uz=dz/L, ang=Math.atan2(-uz,ux);
+      for(let s=0;s<n;s++){ const t0=s/n,t1=(s+1)/n; const mx=a[0]+dx*(t0+t1)/2, mz=a[1]+dz*(t0+t1)/2; const rd=nearestDriveRoadInfo(mx,mz,26); if(rd&&rd.d<6.2) continue; // driveway / entrance gap
+        const segLen=L*(t1-t0); addBox(mats[k%2], mx, 0.55, mz, Math.max(0.6,segLen-0.18), 0.95, 0.24, ang, 2.2);
+        if(k%2===0){ const px=a[0]+dx*t0, pz=a[1]+dz*t0; addBox('legoBrickRed', px, 0.78, pz, 0.42, 1.56, 0.42, ang, 1.8); }
+        // LEGO studs on every fence post cap
+        if(k%3===0){ const px=a[0]+dx*t0, pz=a[1]+dz*t0; addBox('legoWhite', px, 1.60, pz, 0.26, 0.08, 0.26, ang, 1); }
+        k++; total++; if(total>260) break; }
+      if(total>260) break; }
+  }
+}
+
 function buildMarkersAndCollectibles(){
   missionMarker=new THREE.Group(); scene.add(missionMarker);
   const ring=new THREE.Mesh(new THREE.RingGeometry(2.0,2.45,40),MATS.markerGold); ring.rotation.x=-Math.PI/2; ring.position.y=0.12; missionMarker.add(ring);
@@ -708,13 +984,15 @@ function buildMarkersAndCollectibles(){
 
 // main world build orchestration
 function buildStaticWorld(){
-  ensurePlayMats(); initFastBuildingGrid(); initRoadLookup();
+  ensurePlayMats(); ensureLegoMats(); initFastBuildingGrid(); initRoadLookup();
   setLoading(24,'Ландшафт, вода и спортивные площадки'); buildGroundAndLand();
   setLoading(35,'Улицы, разметка, переходы и фонари'); buildRoads();
-  setLoading(48,'Дома, балконы, вывески и частный сектор'); for(const b of W.buildings) buildOneBuilding(b);
+  setLoading(48,'LEGO-дома, подъезды, балконы, вывески и частный сектор'); for(const b of W.buildings) buildOneBuilding(b);
   buildSigns(); buildYards();
+  setLoading(58,'Паркинги, парковочные знаки и заборы школ и садов'); buildSpecialParkings(); buildParkingLotsLego(); buildParkingHouseSigns(); buildInstitutionFences();
   setLoading(63,'Костёл, церковь, мемориал, фонтаны и муралы'); buildLandmarksAndExtras();
   setLoading(72,'Деревья и сезонные краски'); buildTrees();
   buildMarkersAndCollectibles();
   finalizeChunks();
+  window.__legoStats={studs:LEGO_STUD_TOTAL, entrances:LEGO_ENTRANCE_TOTAL, signs:window.__signCount||0, parking21v:W.buildings.some(b=>b.parkingPodium), pSigns:Object.keys(_pSignMats).length};
 }
