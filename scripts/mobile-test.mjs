@@ -27,6 +27,13 @@ async function run(viewport,label,isMobile=true){
   const inView=r=>r.x>=0&&r.y>=0&&r.x+r.width<=viewport.width+1&&r.y+r.height<=viewport.height+1;
   check(label+' menu button visible', phase.pause==='flex'&&phase.menuLabelVisible!=='none'&&/Меню/.test(phase.menuText)&&phase.menuBtnRect.width>70&&inView(phase.menuBtnRect), JSON.stringify({text:phase.menuText,w:Math.round(phase.menuBtnRect.width),x:Math.round(phase.menuBtnRect.x),y:Math.round(phase.menuBtnRect.y)}));
   check(label+' controls inside viewport', inView(phase.stick)&&inView(phase.btnE)&&inView(phase.btnF)&&inView(phase.jump)&&inView(phase.mission)&&inView(phase.mini), JSON.stringify({stick:[phase.stick.x,phase.stick.y,phase.stick.width], mission:[phase.mission.x,phase.mission.y,phase.mission.width,phase.mission.height], mini:[R(phase.mini.x),R(phase.mini.y),R(phase.mini.width)], e:[R(phase.btnE.x),R(phase.btnE.y)], j:[R(phase.jump.x),R(phase.jump.y)]}));
+  // fullscreen button on touch devices: inside viewport, enters and exits fullscreen on tap
+  { const fsr=await page.evaluate(()=>{ const b=document.getElementById('btn-fullscreen'); const r=b.getBoundingClientRect(); return {vis:getComputedStyle(b).display!=='none',r:{x:r.x,y:r.y,width:r.width,height:r.height},supported:!!(document.documentElement.requestFullscreen||document.documentElement.webkitRequestFullscreen)}; });
+    if(fsr.supported){ check(label+' fullscreen button visible and inside viewport', fsr.vis&&inView(fsr.r), JSON.stringify({x:Math.round(fsr.r.x),y:Math.round(fsr.r.y),w:Math.round(fsr.r.width)}));
+      await page.tap('#btn-fullscreen'); await sleep(500); const f1=await page.evaluate(()=>({el:!!document.fullscreenElement,cls:document.body.classList.contains('is-fullscreen'),press:document.getElementById('btn-fullscreen').getAttribute('aria-pressed')})); check(label+' fullscreen button enters fullscreen', f1.el&&f1.cls&&f1.press==='true', JSON.stringify(f1));
+      await page.tap('#btn-fullscreen'); await sleep(500); const f2=await page.evaluate(()=>({el:!!document.fullscreenElement,cls:document.body.classList.contains('is-fullscreen')})); check(label+' fullscreen button exits fullscreen', !f2.el&&!f2.cls, JSON.stringify(f2));
+    } else { check(label+' fullscreen unsupported: buttons hidden gracefully', await page.evaluate(()=>document.body.classList.contains('no-fullscreen')&&getComputedStyle(document.getElementById('btn-fullscreen')).display==='none')); }
+  }
   if(viewport.width<viewport.height) await page.screenshot({path:path.join(outDir,label+'-02-play.png')});
   // joystick movement (CDP touch)
   const sc={x:phase.stick.x+phase.stick.width/2, y:phase.stick.y+phase.stick.height/2};
@@ -64,9 +71,10 @@ async function run(viewport,label,isMobile=true){
     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:sc.x,y:sc.y,id:3}]});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:sc.x+6,y:sc.y-38,id:3}]});
     await sleep(1700); await page.screenshot({path:path.join(outDir,label+'-05-driving.png')});
-    const cmid=await page.evaluate(()=>{const c=__K.fleet[__K.player.carIdx];return {x:c.x,z:c.z,speed:c.speed,hud:document.getElementById('speed-val').textContent};});
+    const cmid=await page.evaluate(()=>{const c=__K.fleet[__K.player.carIdx]; const target=-c.angle-Math.PI/2; let d=((__K.cam.yaw-target+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI; const lookD=Math.hypot(__K.cam.look.x-c.x,__K.cam.look.z-c.z); return {x:c.x,z:c.z,speed:c.speed,hud:document.getElementById('speed-val').textContent,yawErr:Math.abs(d),lookD};});
     await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     check(label+' joystick drives car', Math.hypot(cmid.x-cbefore.x,cmid.z-cbefore.z)>4 && cmid.speed>1.5, JSON.stringify({dist:Math.hypot(cmid.x-cbefore.x,cmid.z-cbefore.z).toFixed(1),speed:cmid.speed.toFixed(1),hud:cmid.hud}));
+    check(label+' mobile driving camera stays locked behind the car', cmid.yawErr<0.02&&cmid.lookD<0.05, JSON.stringify({yawErr:+cmid.yawErr.toFixed(4),lookD:+cmid.lookD.toFixed(3)}));
     // handbrake via jump button (mouse hold)
     // hold the handbrake on touch until the car stops (up to 3.6 s on slow software renderers)
     const jb=await page.evaluate(()=>document.getElementById('tb-jump').getBoundingClientRect().toJSON()); await page.mouse.move(jb.x+jb.width/2,jb.y+jb.height/2); await page.mouse.down(); let stop=9; for(let i=0;i<12;i++){ await sleep(300); stop=await page.evaluate(()=>Math.abs(__K.fleet[__K.player.carIdx].speed)); if(stop<0.8) break; } await page.mouse.up(); await sleep(150); stop=await page.evaluate(()=>Math.abs(__K.fleet[__K.player.carIdx].speed)); check(label+' handbrake button stops car', stop<0.8, 'speed='+stop.toFixed(2));

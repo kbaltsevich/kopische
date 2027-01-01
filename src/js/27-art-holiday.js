@@ -151,6 +151,7 @@ function buildAllArtworks(){
       continue;
     }
     const G=new THREE.Group(); G.position.set(p.x,terrainElev(p.x,p.z),p.z); scene.add(G); const rnd=mulberry32(hashStr(p.id));
+    const colStart=EXTRA_COLLIDERS.length;
     const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0,cast=true)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=cast; m.receiveShadow=true; G.add(m); return m; };
     switch(sub){
       case 'giraffe': {
@@ -192,6 +193,17 @@ function buildAllArtworks(){
         add(new THREE.CylinderGeometry(1.5,1.5,2.3,20),matColor('#e9e6e0',.55,.35),0,1.25,0,0,0,0.12); add(new THREE.CylinderGeometry(1.52,1.52,0.7,20),matColor('#f06aa8',.5,.2),0.25,1.72,0,0,0,0.12); add(new THREE.CylinderGeometry(1.58,1.58,0.16,20),MATS.metalGrey,0.34,2.55,0,0,0,0.12); const spill=add(new THREE.CircleGeometry(2.6,24),matColor('#f06aa8',.35,.15),2.2,0.065,0.4,-Math.PI/2,0,0,false); spill.scale.set(1.0,1.5,1); addColliderCircleLocal(p.x,p.z,0,0,1.8,10,3.0); break; }
       default: break;
     }
+    // Ground every 3D artwork: the group is raised to the highest terrain point under its collider footprint and
+    // gets a stone foundation plinth reaching below the lowest terrain point, so nothing hangs in the air on slopes.
+    if(EXTRA_COLLIDERS.length>colStart){
+      let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9; for(let i=colStart;i<EXTRA_COLLIDERS.length;i++){ for(const q of EXTRA_COLLIDERS[i].p){ if(q[0]<x0)x0=q[0]; if(q[0]>x1)x1=q[0]; if(q[1]<z0)z0=q[1]; if(q[1]>z1)z1=q[1]; } }
+      let mx=-1e9,mn=1e9; for(let ix=0;ix<=4;ix++) for(let iz=0;iz<=4;iz++){ const e=terrainElev(x0+(x1-x0)*ix/4, z0+(z1-z0)*iz/4); if(e>mx)mx=e; if(e<mn)mn=e; }
+      const ex=Math.max(0.9,(x1-x0)*0.09), ez=Math.max(0.9,(z1-z0)*0.09), mcx=(x0+x1)/2, mcz=(z0+z1)/2;
+      for(const [ddx,ddz] of [[-ex,0],[ex,0],[0,-ez],[0,ez],[-ex,-ez],[ex,ez]]){ const e=terrainElev(mcx+ddx,mcz+ddz); if(e>mx)mx=e; if(e<mn)mn=e; }
+      G.position.y=mx;
+      const w=(x1-x0)+0.36, d=(z1-z0)+0.36, depth=Math.max(1.3, mx-mn+1.05);
+      const pl=new THREE.Mesh(new THREE.BoxGeometry(w,depth,d),MATS.stoneGrey); pl.position.set(mcx-p.x, 0.03-depth/2, mcz-p.z); pl.castShadow=false; pl.receiveShadow=true; G.add(pl);
+    }
   }
 }
 
@@ -200,8 +212,8 @@ function starSpriteTex(){
   return makeTex(256,256,(x,W,H)=>{ x.clearRect(0,0,W,H); const c=128; const g=x.createRadialGradient(c,c,0,c,c,126); g.addColorStop(0,'rgba(255,245,205,.95)'); g.addColorStop(.18,'rgba(255,222,140,.55)'); g.addColorStop(.45,'rgba(140,190,255,.22)'); g.addColorStop(1,'rgba(80,130,255,0)'); x.fillStyle=g; x.fillRect(0,0,W,H); x.save(); x.translate(c,c); x.fillStyle='#fffbe8'; x.beginPath(); for(let i=0;i<8;i++){ const long=i%2===0; const r=long?112:44; const a=i*Math.PI/4-Math.PI/2; const r2=long?34:18; const am=a+Math.PI/8; x.lineTo(Math.cos(a)*r,Math.sin(a)*r); x.lineTo(Math.cos(am)*r2,Math.sin(am)*r2); } x.closePath(); x.fill(); x.fillStyle='rgba(190,220,255,.85)'; x.beginPath(); for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4; x.lineTo(Math.cos(a)*76,Math.sin(a)*76); const am=a+Math.PI/4; x.lineTo(Math.cos(am)*14,Math.sin(am)*14); } x.closePath(); x.fill(); x.restore(); });
 }
 function makeStarSpriteMat(color,size=1.6,opacity=1){ const tex=HOLIDAY_DECOR?.starTex||(HOLIDAY_DECOR&&HOLIDAY_DECOR.starTex); return new THREE.SpriteMaterial({map:tex,color,transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}); }
-function makeTree(x,z,scale=1){
-  const G=new THREE.Group(); G.position.set(x,terrainElev(x,z),z); G.scale.setScalar(scale); scene.add(G);
+function makeTree(x,z,scale=1,baseY=null){
+  const G=new THREE.Group(); G.position.set(x, baseY!=null?baseY:terrainElev(x,z), z); G.scale.setScalar(scale); scene.add(G);
   const green=matColor('#1d5638',.9,.02), snow=matColor('#f1f5f9',.92,.02), trunk=matColor('#5b4332',.9,0), gold=matColor('#f4c14d',.3,.65);
   const add=(geo,mat,x,y,z,rx=0,ry=0,rz=0,cast=true)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.castShadow=cast; m.receiveShadow=true; G.add(m); return m; };
   add(new THREE.CylinderGeometry(0.38,0.58,2.2,10),trunk,0,1.1,0);
@@ -224,12 +236,14 @@ function initHolidayDecor(){
   const starTex=starSpriteTex(); HOLIDAY_DECOR={starTex, starSprite:null, starGlow:null, trees:[], santa:null, lampSprites:[], treeGroup:null};
   // — Christmas tree and garlands on the Main Square —
   const ms=W.pois.find(p=>p.id==='main_square'); const cx=ms?ms.x:-367, cz=ms?ms.z:-28; const treeX=cx-6.4, treeZ=cz+3.7;
-  const tree=makeTree(treeX,treeZ,1.08); HOLIDAY_DECOR.trees.push(tree); addColliderCircleLocal(cx,cz,-6.4,3.7,1.5,10,3.1);
+  // the Main Square plaza sits on a raised foundation; keep the holiday tree, garlands and ribbons on its deck
+  const msY=(landmarkState&&landmarkState.squareBase!=null?landmarkState.squareBase:terrainElev(cx,cz))+0.07;
+  const tree=makeTree(treeX,treeZ,1.08, msY); HOLIDAY_DECOR.trees.push(tree); addColliderCircleLocal(cx,cz,-6.4,3.7,1.5,10,3.1);
   // garland swags around the four tall plaza lamps
   const anchors=[[9.26,9.26],[-9.26,9.26],[-9.26,-9.26],[9.26,-9.26]]; const bulbs=[]; const wireMat=new THREE.MeshBasicMaterial({color:'#2b2520'}); for(let i=0;i<4;i++){ const a=anchors[i], b=anchors[(i+1)%4]; for(let k=0;k<=40;k++){ const f=k/40; const y=3.62-Math.sin(f*Math.PI)*0.95; bulbs.push([a[0]+(b[0]-a[0])*f, y, a[1]+(b[1]-a[1])*f, k%HOLIDAY_PALETTE.length]); } }
-  const gGeo=new THREE.SphereGeometry(0.085,6,5); const gMat=new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false}); const gMesh=new THREE.InstancedMesh(gGeo,gMat,bulbs.length); const dm=new THREE.Object3D(), col=new THREE.Color(), rnd=mulberry32(99); const msY=terrainElev(cx,cz); bulbs.forEach((b,i)=>{ dm.position.set(cx+b[0],msY+b[1],cz+b[2]); dm.scale.setScalar(0.9+rnd()*0.4); dm.updateMatrix(); gMesh.setMatrixAt(i,dm.matrix); col.set(HOLIDAY_PALETTE[b[3]]); gMesh.setColorAt(i,col); }); gMesh.instanceMatrix.needsUpdate=true; gMesh.instanceColor.needsUpdate=true; scene.add(gMesh); HOLIDAY_DECOR.garland=gMesh;
+  const gGeo=new THREE.SphereGeometry(0.085,6,5); const gMat=new THREE.MeshBasicMaterial({color:'#ffffff',toneMapped:false}); const gMesh=new THREE.InstancedMesh(gGeo,gMat,bulbs.length); const dm=new THREE.Object3D(), col=new THREE.Color(), rnd=mulberry32(99); bulbs.forEach((b,i)=>{ dm.position.set(cx+b[0],msY+b[1],cz+b[2]); dm.scale.setScalar(0.9+rnd()*0.4); dm.updateMatrix(); gMesh.setMatrixAt(i,dm.matrix); col.set(HOLIDAY_PALETTE[b[3]]); gMesh.setColorAt(i,col); }); gMesh.instanceMatrix.needsUpdate=true; gMesh.instanceColor.needsUpdate=true; scene.add(gMesh); HOLIDAY_DECOR.garland=gMesh;
   // red ribbons around plaza lamp bollards
-  for(const a of [[9.3,9.3],[-9.3,9.3],[-9.3,-9.3],[9.3,-9.3]]){ const rib=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.35,8,1,true),new THREE.MeshStandardMaterial({color:'#c92f2f',roughness:.6,side:THREE.DoubleSide})); rib.position.set(cx+a[0],terrainElev(cx+a[0],cz+a[1])+2.55,cz+a[1]); scene.add(rib); }
+  for(const a of [[9.3,9.3],[-9.3,9.3],[-9.3,-9.3],[9.3,-9.3]]){ const rib=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,0.35,8,1,true),new THREE.MeshStandardMaterial({color:'#c92f2f',roughness:.6,side:THREE.DoubleSide})); rib.position.set(cx+a[0],msY+2.55,cz+a[1]); scene.add(rib); }
   // — festive ornaments on street lamps near the centre —
   const mats={gold:new THREE.SpriteMaterial({map:starTex,color:'#ffd15c',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}), red:new THREE.SpriteMaterial({map:starTex,color:'#ff5a48',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false}), cyan:new THREE.SpriteMaterial({map:starTex,color:'#6fe3da',transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false,fog:false})}; const keys=['gold','red','cyan']; const lamps=window.__lampPositions||[];
   lamps.forEach((p,i)=>{ if(Math.hypot(p[0]+220,p[1]-20)>680) return; if(HOLIDAY_DECOR.lampSprites.length>=64) return; const sp=new THREE.Sprite(mats[keys[i%3]]); sp.position.set(p[0],terrainElev(p[0],p[1])+6.55,p[1]); const sc=1.35+(i%4)*0.16; sp.scale.set(sc,sc,1); scene.add(sp); HOLIDAY_DECOR.lampSprites.push(sp); });

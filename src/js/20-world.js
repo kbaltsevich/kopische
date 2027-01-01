@@ -20,6 +20,11 @@ function terrainRaw(x,z){
   const a=h[j*n+i], b=h[j*n+i+1], c=h[(j+1)*n+i], d=h[(j+1)*n+i+1];
   return a*(1-tx)*(1-tz)+b*tx*(1-tz)+c*(1-tx)*tz+d*tx*tz;
 }
+const TERRAIN_SUB=5;            // terrain mesh subdivision (was 3): fine enough to carve real lake basins
+const WATER_BANK=22;            // metres around carved lakes where the terrain gently dips towards the shore
+function waterEdgeDist(x,z,p){
+  let d=1e9; for(let i=0;i<p.length;i++){ const a=p[i], b=p[(i+1)%p.length]; const dx=b[0]-a[0], dz=b[1]-a[1], l2=dx*dx+dz*dz; let t=l2?((x-a[0])*dx+(z-a[1])*dz)/l2:0; t=clamp(t,0,1); const qx=a[0]+dx*t, qz=a[1]+dz*t; const dd=Math.hypot(x-qx,z-qz); if(dd<d) d=dd; } return d;
+}
 function terrainElev(x,z){
   const T=TERRAIN; if(!T) return 0;
   let h=terrainRaw(x,z);
@@ -28,13 +33,39 @@ function terrainElev(x,z){
   const lx=ca*dx - sa*dz, lz=sa*dx + ca*dz;
   const ex=Math.abs(lx)-112, ez=Math.abs(lz)-33;
   if(ex<46 && ez<46){ const d=Math.hypot(Math.max(0,ex),Math.max(0,ez)); if(d<46){ const t=d/46, w=1-t*t*(3-2*t); h=lerp(h,T.airfieldLevel??h,w); } }
+  // Lake basins: carved (smoothly) into the terrain so overlays, player physics, cars, trees and the terrain mesh
+  // all agree with the water surface. Small ponds are not carved and simply lie as shallow water on the terrain.
+  if(_waterBodies===null) getWaterBodies();
+  for(const w of _waterBodies){ if(!w.carve) continue; const bb=w.bb;
+    if(x<bb[0]-WATER_BANK||x>bb[2]+WATER_BANK||z<bb[1]-WATER_BANK||z>bb[3]+WATER_BANK) continue;
+    const d=waterEdgeDist(x,z,w.p);
+    if(pointInPolyFast(x,z,w.p)){ const k=clamp(d/1.8,0,1); const t=k*k*(3-2*k); return lerp(h, Math.min(h,w.bed), t); }
+    if(d<WATER_BANK){ const k=1-d/WATER_BANK; return h-1.1*0.62*k*k; }
+  }
   return h;
 }
 function getWaterBodies(){
   if(_waterBodies) return _waterBodies;
   _waterBodies=[];
-  for(const l of (W.land||[])) if(l.c==='water' && l.p && l.p.length>=3){ const c=centroid2(l.p); _waterBodies.push({p:l.p, y:terrainRaw(c[0],c[1])-0.45}); }
+  const T=TERRAIN; const sx=T?T.dx/TERRAIN_SUB:0, sz=T?T.dz/TERRAIN_SUB:0;
+  for(const l of (W.land||[])) if(l.c==='water' && l.p && l.p.length>=3){
+    const c=centroid2(l.p), rawC=terrainRaw(c[0],c[1]);
+    let x0=1e9,z0=1e9,x1=-1e9,z1=-1e9; for(const q of l.p){ if(q[0]<x0)x0=q[0]; if(q[0]>x1)x1=q[0]; if(q[1]<z0)z0=q[1]; if(q[1]>z1)z1=q[1]; }
+    _waterBodies.push({p:l.p, rawC, bb:[x0,z0,x1,z1], y:rawC-0.45, bed:null, carve:false});
+  }
+  // Water bodies containing at least one terrain-mesh vertex become carved lakes; small ponds stay shallow.
+  for(const w of _waterBodies){
+    const bb=w.bb; let verts=0;
+    if(T){ for(let z=T.z0+Math.ceil((bb[1]-T.z0)/sz)*sz; z<=bb[3]; z+=sz) for(let x=T.x0+Math.ceil((bb[0]-T.x0)/sx)*sx; x<=bb[2]; x+=sx){ if(pointInPolyFast(x,z,w.p)) verts++; } }
+    if(verts>=2){ w.carve=true; w.y=w.rawC-0.45; w.bed=w.y-1.1; }
+    else { let mx=w.rawC; for(const q of w.p) mx=Math.max(mx, terrainRaw(q[0],q[1])); w.carve=false; w.bed=null; w.y=mx+0.12; }
+  }
   return _waterBodies;
+}
+function waterBodyAt(x,z){
+  if(_waterBodies===null) getWaterBodies();
+  for(const w of _waterBodies){ const bb=w.bb; if(x<bb[0]||x>bb[2]||z<bb[1]||z>bb[3]) continue; if(pointInPolyFast(x,z,w.p)) return w; }
+  return null;
 }
 const CHUNK = 380;
 const CHUNKS = new Map();
@@ -316,13 +347,13 @@ function addSolidLine(pts, width, y, matName='markingMat'){ for(let i=1;i<pts.le
 function buildTerrainMesh(){
   const T=TERRAIN;
   if(!T){ addQuadAuto('groundMat', [-3600,0,-3600],[-3600,0,3600],[3600,0,3600],[3600,0,-3600], [-400,-400],[-400,400],[400,400],[400,-400], 0, 0); return; }
-  const sub=3, nx=(T.nx-1)*sub+1, nz=(T.ny-1)*sub+1, sx=T.dx/sub, sz=T.dz/sub;
-  const pos=new Float32Array(nx*nz*3), uv=new Float32Array(nx*nz*2); const waters=getWaterBodies();
+  getWaterBodies();
+  const sub=TERRAIN_SUB, nx=(T.nx-1)*sub+1, nz=(T.ny-1)*sub+1, sx=T.dx/sub, sz=T.dz/sub;
+  const pos=new Float32Array(nx*nz*3), uv=new Float32Array(nx*nz*2);
   for(let j=0;j<nz;j++){
     const z=T.z0+j*sz;
     for(let i=0;i<nx;i++){
-      const x=T.x0+i*sx; let y=terrainElev(x,z);
-      for(const w of waters){ if(x>w.p[0][0]-80 && pointInPolyFast(x,z,w.p)){ y=Math.min(y, w.y-1.1); break; } }
+      const x=T.x0+i*sx; const y=terrainElev(x,z);
       const k=(j*nx+i)*3; pos[k]=x; pos[k+1]=y; pos[k+2]=z;
       const u=(j*nx+i)*2; uv[u]=x/10; uv[u+1]=z/10;
     }
@@ -339,6 +370,7 @@ function buildTerrainMesh(){
 function buildGroundAndLand(){
   // real DEM terrain mesh (SRTM 90 m, 3x3 subdivisions, lake basins carved under water polygons)
   buildTerrainMesh();
+  let waterIdx=0;
   for(const l of W.land){
     const p=l.p; if(!p||p.length<3) continue;
     let mat='yardMat', tile=8, y=0.012;
@@ -366,8 +398,8 @@ function buildGroundAndLand(){
       default: continue;
     }
     if(l.c==='water'){
-      // lakes and ponds keep a flat water table at their real local level (not draped over slopes)
-      const c=centroid2(p), wy=terrainRaw(c[0],c[1])-0.45;
+      // lakes and ponds keep a flat water table (carved lakes at their local level, small ponds just above the terrain)
+      const wb=getWaterBodies()[waterIdx++]||{y:terrainRaw(centroid2(p)[0],centroid2(p)[1])-0.45}; const wy=wb.y;
       FOLLOW_TERRAIN=false; addPolygon('waterMat', p, wy+0.03, tile, l._cx??undefined, l._cz??undefined); FOLLOW_TERRAIN=true;
       continue;
     }
@@ -421,7 +453,10 @@ function landFeatures(l, y){
         const ang=Math.atan2(-(p2[1]-p1[1]), p2[0]-p1[0]);
         addBox('toyBlue', (p1[0]+p2[0])/2, sh, (p1[1]+p2[1])/2, sw+0.3, 0.11, 0.11, ang, 1);
         for(const px of [p1,p2]){ addBox('toyBlue', px[0], sh/2, px[1], 0.12, sh, 0.12, ang, 1); addBox('toyBlue', px[0], sh*0.98, px[1], 0.12, 0.12, sd, ang, 1); }
-        for(const k of [-0.65,0.65]){ const q=[(p1[0]+p2[0])/2 + Math.cos(ang)*k, (p1[1]+p2[1])/2 - Math.sin(ang)*k]; addBox('metalDark', q[0], sh-0.75, q[1], 0.03, 1.5, 0.03, ang, 1); addBox(rnd()<.5?'toyYellow':'toyRed', q[0], 0.58, q[1], 0.52, 0.06, 0.22, ang, 1); }
+        for(const k of [-0.65,0.65]){ const q=[(p1[0]+p2[0])/2 + Math.cos(ang)*k, (p1[1]+p2[1])/2 - Math.sin(ang)*k];
+          // two chains run from the top bar down to the seat (no gap between the chain and the seat)
+          for(const side of [-0.18,0.18]){ const rx=q[0]+Math.cos(ang)*side, rz=q[1]-Math.sin(ang)*side; addBox('metalDark', rx, 1.455, rz, 0.028, 1.72, 0.028, ang, 1); }
+          addBox(rnd()<.5?'toyYellow':'toyRed', q[0], 0.58, q[1], 0.52, 0.06, 0.22, ang, 1); }
       }
       if(o.hw>5 && rnd()<.7){
         // little slide tower + roof
@@ -430,9 +465,12 @@ function landFeatures(l, y){
         addBox('wood', q[0], 0.75, q[1], 1.25, 1.5, 1.25, rot, 1);
         addBox(col, q[0], 1.85, q[1], 1.7, 0.22, 1.7, rot, 1.25);
         addBox(col, q[0], 2.85, q[1], 0.16, 1.8, 0.16, rot, 1);
-        // slide ramp
-        const q2=W2(lx, lz+1.9); const slope=0.72; const ramp=addBox('toyGreen', q2[0], 0.62, q2[1], 0.72, 0.08, 2.9, rot, 1);
-        // tilt slide: simpler put a tilted look via thickness variation not needed
+        // real tilted slide from the tower deck down to the ground (no floating slab)
+        const q2=W2(lx, lz+1.91);
+        const ramp=L_box(0.72,0.09,2.92,MATS.toyGreen,q2[0],0.70,q2[1],0,true); ramp.rotation.order='YXZ'; ramp.rotation.set(0.4636, rot, 0); scene.add(ramp);
+        for(const sxx of [-0.3,0.3]){ const qs=W2(lx+sxx, lz+2.35); addBox('toyYellow', qs[0], 0.22, qs[1], 0.1, 0.44, 0.1, rot, 1); }
+        addColliderRectLocal(q[0],q[1],rot,0,0,1.35,1.35,2.0);
+        const qc=W2(lx, lz+1.7); addColliderRectLocal(qc[0],qc[1],rot,0,0,1.0,2.9,1.6);
       }
     }
   } else if(l.c==='dog_park' && l.a>120){
@@ -567,6 +605,7 @@ function addLampsAlong(r, lamps, major){
       if(pointInBuildingFast(px,pz,0.5)<0){
         const ang=Math.atan2(-dz,dx); // local +x along road, local +z = right
         addBox('lampPole', px, 3.9, pz, 0.17, 7.8, 0.17, ang, 1);
+        addColliderCircleLocal(px,pz,0,0,0.26,6,8);
         addBox('lampPole', px- rx*side*0.9, 7.72, pz- rz*side*0.9, 0.11, 0.11, 1.9, ang, 1); // arm toward road
         const hx=px-rx*side*1.75, hz=pz-rz*side*1.75;
         addBox('lampHead', hx, 7.64, hz, 0.62, 0.1, 0.28, ang, 1);

@@ -38,7 +38,7 @@ const MISSIONS = [
   { id:'welcome', title:'Добро пожаловать в Копище', desc:'Вы переехали в Новую Боровую. Осмотритесь на Главной площади: отсюда начинается пешеходный бульвар и АРТ-квартал, а вдали уже видна колокольня костёла.', reward:100,
     steps:[{target:'main_square', action:'visit', label:'Осмотрите Главную площадь', btn:'Осмотреть площадь'}],
     doneText:'Главная площадь позади — впереди всё Копище: от высоток Новой Боровой до тихой улицы Лопатина.' },
-  { id:'coffee', title:'Утро начинается с кофе', desc:'Загляните в кофейню Prosta Kava на Авиационной, 19, а затем прогуляйтесь до костёла Святого Франциска Ассизского — главного храма Новой Боровой.', reward:120,
+  { id:'coffee', title:'Утро начинается с кофе', desc:'Загляните в кофейню Prosta Kava на Авиационной, 19, а затем прогуляйтесь до костёла святого Франциска — главного храма Новой Боровой.', reward:120,
     steps:[{target:'prosta_kava', action:'buy', item:'coffee', cost:5, label:'Купите кофе в Prosta Kava', btn:'Купить кофе · 5 BYN'}, {target:'kostel', action:'visit', label:'Дойдите до костёла Святого Франциска', btn:'Осмотреть костёл'}],
     doneText:'Кофе с собой и вид на белоснежный костёл с красно-кирпичной колокольней — идеальное начало дня.' },
   { id:'school', title:'Первый звонок', desc:'Найдите среднюю школу №1 на Авиационной, 2. Здесь учатся дети со всей Новой Боровой и старого Копища.', reward:140,
@@ -314,13 +314,15 @@ function pauseHtml(){
   const now=getMinskNow(), s=SEASONS[seasonState];
   return `<div class="modal-head"><div><span class="eyebrow">ПАУЗА · ${s.label.toUpperCase()} · ${fmtClock(now.mins)}</span><h2 class="modal-title">Копище ждёт</h2><div class="modal-sub">${now.da} ${MONTHS_GEN[now.mo-1]}, ${WEEKDAYS[now.dow]} · время в Минске идёт своим ходом</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
   <div class="modal-body"><p>Прогресс сохраняется автоматически: миссии, покупки, самолётики и ваше местоположение.</p>
-  <div class="pause-grid"><button class="btn-primary span2" id="pm-resume">Продолжить игру</button><button class="btn-ghost" id="pm-map">Карта</button><button class="btn-ghost" id="pm-character">Персонаж: ${state.gender==='f'?'Девушка':'Парень'}</button><button class="btn-ghost" id="pm-help">Как играть</button><button class="btn-ghost" id="pm-sound">Звук: ${AUDIO.muted?'выкл':'вкл'}</button><button class="btn-ghost" id="pm-about">Об игре и источниках</button><button class="btn-ghost" id="pm-restart">Начать заново</button></div></div>`;
+  <div class="pause-grid"><button class="btn-primary span2" id="pm-resume">Продолжить игру</button><button class="btn-ghost" id="pm-map">Карта</button><button class="btn-ghost js-fullscreen" id="pm-fullscreen" type="button"><svg class="fs-ico-expand" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="fs-ico-shrink" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="fs-label">Полный экран</span></button><button class="btn-ghost" id="pm-character">Персонаж: ${state.gender==='f'?'Девушка':'Парень'}</button><button class="btn-ghost" id="pm-help">Как играть</button><button class="btn-ghost" id="pm-sound">Звук: ${AUDIO.muted?'выкл':'вкл'}</button><button class="btn-ghost" id="pm-about">Об игре и источниках</button><button class="btn-ghost" id="pm-restart">Начать заново</button></div></div>`;
 }
 function openPause(){
   if(ui.phase!=='playing' && ui.phase!=='paused') return;
   ui.phase='paused'; input.keys=Object.create(null); input.stickX=0; input.stickY=0; hidePrompts();
   openGameModal(pauseHtml(),{kind:'pause',dismissible:true,onClose:()=>resumeGame(),after:()=>{
     $('pm-resume').addEventListener('click',()=>{ sfx('click'); closeModal(); });
+    const pf=$('pm-fullscreen'); if(pf) pf.addEventListener('click',()=>{ sfx('click'); toggleFullscreen(); });
+    updateFullscreenUI();
     $('pm-map').addEventListener('click',()=>{ sfx('click'); openMapModal(true); });
     $('pm-character').addEventListener('click',()=>{ sfx('click'); openCharacterChooser(false); });
     $('pm-help').addEventListener('click',()=>{ sfx('click'); openHelpModal(true); });
@@ -344,9 +346,10 @@ function controlsHtml(){
   <div class="key-row"><div class="keys"><kbd>V</kbd></div><span>переключить вид: со спины / от первого лица (за рулём — руль и руки)</span></div>
   <div class="key-row"><div class="keys"><kbd>Space</kbd> / <kbd>E</kbd></div><span>в полёте — прыжок с парашютом; <kbd>A</kbd><kbd>D</kbd> — поворот, <kbd>W</kbd><kbd>S</kbd> — высота</span></div>
   <div class="key-row"><div class="keys"><kbd>М</kbd></div><span>большая карта с улицами, домами и POI</span></div>
+  <div class="key-row"><div class="keys"><kbd>⛶</kbd></div><span>полноэкранный режим — кнопка на стартовом экране, в игре (рядом с «глазом») и в меню паузы; работает на ПК и телефоне</span></div>
   <div class="key-row"><div class="keys"><kbd>Esc</kbd></div><span>пауза и меню</span></div>
 </div>
-<p style="margin-top:10px">Камера — мышь (кликните по сцене), колесо — приближение. На телефоне: левый джойстик — движение, свайп по экрану — камера, кнопки E / F / ↑ / ».</p>`;
+<p style="margin-top:10px">Камера — мышь (кликните по сцене), колесо — приближение. На телефоне: левый джойстик — движение, свайп по экрану — камера, кнопки E / F / ↑ / », кнопка ⛶ — полный экран. На iPhone Safari кнопки полного экрана скрыты (браузер не умеет разворачивать сайты) — добавьте игру на экран «Домой», и она откроется без панелей браузера.</p>`;
 }
 function openHelpModal(fromPause=false){
   const html=`<div class="modal-head"><div><span class="eyebrow">КАК ИГРАТЬ</span><h2 class="modal-title">Прогулка по Копищу</h2><div class="modal-sub">Управление, миссии и полезные советы</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
@@ -365,16 +368,16 @@ function openAboutModal(fromPause=false){
   const html=`<div class="modal-head"><div><span class="eyebrow">ОБ ИГРЕ</span><h2 class="modal-title">Копище: Новая Боровая</h2><div class="modal-sub">3D-реконструкция в масштабе 1:1 · один HTML-файл · работает офлайн</div></div><button class="modal-close" data-close aria-label="Закрыть">×</button></div>
   <div class="modal-body">
   <p class="lead">Копище (бел. Копішча) — деревня в Боровлянском сельсовете Минского района, крупнейшее село Беларуси: на 1 января 2026 года здесь живут 24 914 человек. С 2014 года рядом со старой деревней вырос современный жилой район «Новая Боровая». А с 1934 года здесь был аэродром Боровая и аэроклуб ДОСААФ — в честь этой истории в игре появилась 13-я миссия с облётом Копища на самолёте и прыжком с парашютом.</p>
-  <div class="fact-row"><span>1 382 здания</span><span>4 912 участков улиц и дорожек</span><span>57 улиц</span><span>6 328 деревьев</span><span>15 ключевых мест и 24 арт-объекта</span><span>13 миссий</span></div>
-  <p>В игре восстановлены реальные контуры домов, улиц, дворовых проездов, тротуаров, велодорожек, лесных массивов (включая большой сосновый лес вдоль Лопатина), водоёмов и спортивных площадок. Частный сектор на улице Лопатина, Лесной, Криничной и вокруг них воссоздан по реальным домам с заборами, огородами и хозяйственными постройками. Детализация фасадов, окна, балконы, крыши, деревья, транспорт и жители — процедурные, созданы по фотографиям и референсам; вывески и расположение магазинов и кафе сверены с Яндекс Картами и newbor.by.</p>
+  <div class="fact-row"><span>1 383 здания</span><span>4 912 участков улиц и дорожек</span><span>57 улиц</span><span>7 725 деревьев</span><span>15 ключевых мест и 24 арт-объекта</span><span>217 точек POI</span><span>13 миссий</span></div>
+  <p>В игре восстановлены реальные контуры домов, улиц, дворовых проездов, тротуаров, велодорожек, лесных массивов (включая большой сосновый лес вдоль Лопатина), водоёмов и спортивных площадок. Частный сектор на улице Лопатина, Лесной, Криничной и вокруг них воссоздан по реальным домам с заборами, огородами и хозяйственными постройками. Стиль игры — LEGO × Minecraft: низкополигональные здания с пиксельными фасадами, подъездами и лего-студами на крышах, минифигурки-персонажи, кубические кроны деревьев. Названия, адреса, школы, детские сады, магазины, паркинги и вывески сверены с Яндекс Картами (включая панорамы 2026 года), newbor.by и Wikimedia Commons.</p>
   <div class="credits-list">
     <div><b>Картографическая основа:</b> © участники OpenStreetMap, данные доступны по лицензии ODbL 1.0 (снимок от 28.12.2026).</div>
-    <div><b>Сверка и POI:</b> Яндекс Карты (карточка деревни, панорамы улиц Михаила Миля и Авиационной, поиск организаций), 2ГИС (карточка Копище), Google Карты, Nominatim.</div>
+    <div><b>Сверка и POI:</b> Яндекс Карты (карточки домов и организаций, панорамы улиц Подгорной, Михаила Миля и Авиационной, поиск организаций — проверка 01.01.2027), 2ГИС (карточка Копище), Nominatim.</div>
     <div><b>Референсы застройщика:</b> newbor.by — генплан, кварталы, инфраструктура, концепция «города в лесу».</div>
     <div><b>Фотографии:</b> Wikimedia Commons (Category:Kopišča, 64 открытых фото 2010–2026 гг.), Яндекс Панорамы, newbor.by.</div>
     <div><b>Шрифты:</b> Unbounded и Manrope (SIL OFL 1.1). <b>Движок:</b> three.js r160 (MIT).</div>
   </div>
-  <p style="margin-top:12px;color:#8fa1b4">Игра не является официальной картой или геодезической подосновой. Названия организаций и адреса приведены для узнаваемости реального места.</p></div>
+  <p style="margin-top:12px;color:#8fa1b4">Версия: январь 2027 · один HTML-файл без внешних ассетов · работает офлайн. Игра не является официальной картой или геодезической подосновой. Названия организаций и адреса приведены для узнаваемости реального места и могут меняться в реальном мире.</p></div>
   <div class="modal-actions"><button class="btn-primary" data-close>Закрыть</button></div>`;
   openGameModal(html,{kind:'about',size:'wide',dismissible:true,onClose: fromPause ? ()=>openPause() : ()=>modalOnCloseDefault({})});
 }
@@ -657,6 +660,38 @@ function setupTouch(){
   document.addEventListener('gesturestart',(e)=>e.preventDefault());
 }
 
+// ---------- fullscreen mode (desktop browsers, Android Chrome, iPad; iPhone Safari uses Add to Home Screen) ----------
+function fsElement(){ return document.fullscreenElement||document.webkitFullscreenElement||document.msFullscreenElement||null; }
+function fullscreenApi(){
+  const el=document.documentElement;
+  const req=el.requestFullscreen||el.webkitRequestFullscreen||el.msRequestFullscreen;
+  const exit=document.exitFullscreen||document.webkitExitFullscreen||document.msExitFullscreen;
+  return {req, exit, el};
+}
+function fullscreenSupported(){ const a=fullscreenApi(); return !!(a.req&&a.exit); }
+function toggleFullscreen(){
+  const a=fullscreenApi();
+  if(!a.req){ showToast('Полноэкранный режим недоступен в этом браузере. На iPhone добавьте игру на экран «Домой» — она откроется без панелей браузера.','',3800); return; }
+  try{
+    if(fsElement()){ const p=a.exit.call(document); if(p&&p.catch) p.catch(()=>{}); }
+    else { const p=a.req.call(a.el); if(p&&p.catch) p.catch(()=>showToast('Не удалось включить полноэкранный режим','',2200)); }
+  }catch(e){}
+}
+function updateFullscreenUI(){
+  const on=!!fsElement(); document.body.classList.toggle('is-fullscreen',on);
+  document.querySelectorAll('.js-fullscreen').forEach(b=>{
+    b.classList.toggle('is-on',on); b.setAttribute('aria-pressed',on?'true':'false');
+    const lab=b.querySelector('.fs-label'); if(lab) lab.textContent=on?'Свернуть экран':'Полный экран';
+    b.title=on?'Выйти из полноэкранного режима':'Полноэкранный режим';
+  });
+  if(on && ui.phase==='playing' && !isModalOpen() && !ui.touch) tryRequestLock();
+}
+function setupFullscreen(){
+  if(!fullscreenSupported()){ document.body.classList.add('no-fullscreen'); }
+  document.addEventListener('fullscreenchange',updateFullscreenUI); document.addEventListener('webkitfullscreenchange',updateFullscreenUI);
+  document.querySelectorAll('.js-fullscreen').forEach(b=>{ if(b.dataset.fsBound) return; b.dataset.fsBound='1'; b.addEventListener('click',(e)=>{ e.preventDefault(); e.stopPropagation(); audioInit(); sfx('click'); toggleFullscreen(); }); });
+  updateFullscreenUI();
+}
 // ---------- start screen / begin / pause button wiring ----------
 function setupUI(){
   initAddressOverlay();
@@ -666,6 +701,7 @@ function setupUI(){
   $('btn-map-open').addEventListener('click',()=>{ if(ui.phase==='playing'){ openMapModal(false); } });
   $('btn-pause').addEventListener('click',()=>{ if(ui.phase==='playing') openPause(); });
   const bv=$('btn-view'); if(bv) bv.addEventListener('click',()=>{ if(ui.phase==='playing'&&!isModalOpen()) toggleView(); });
+  setupFullscreen();
   const mt=$('mission-toggle'), mc=$('mission-card');
   const setMissionCollapsed=(c,persist=true)=>{ if(!mt||!mc) return; mc.classList.toggle('collapsed',c); mt.setAttribute('aria-expanded',String(!c)); mt.setAttribute('aria-label',c?'Развернуть задание':'Свернуть задание'); if(persist){ try{ localStorage.setItem('kopische-mission-collapsed',c?'1':'0'); }catch(e){} } };
   if(mt){ mt.addEventListener('click',(e)=>{ e.stopPropagation(); setMissionCollapsed(!mc.classList.contains('collapsed')); sfx('click'); }); try{ if(localStorage.getItem('kopische-mission-collapsed')==='1') setMissionCollapsed(true,false); }catch(e){} }
@@ -757,6 +793,9 @@ function exposeDebugApi(){
     closeModal(){ closeModal(); }, openMap(){ openMapModal(false); }, begin:beginPlaying, pause:openPause, resume:resumeGame, reset:resetGame, save:saveGame, flight, HOLIDAY, toggleView, jump:()=>jumpFromPlane(), startFlight:()=>startFlight(), ui,
     get holiday(){ return HOLIDAY_DECOR?{trees:HOLIDAY_DECOR.trees.length,santa:!!HOLIDAY_DECOR.santa,santaActive:!!(HOLIDAY_DECOR.santa&&HOLIDAY_DECOR.santa.active),lampSprites:HOLIDAY_DECOR.lampSprites.length,star:!!HOLIDAY_DECOR.starSprite}:null; },
     landNow(){ if(flight.active&&flight.phase==='chute'){ flight.y=0.1; } },
+    probe(x,z){ const t={x,z}; resolveCircle(t,0.4); return {x:+t.x.toFixed(2),z:+t.z.toFixed(2),hit:Math.hypot(t.x-x,t.z-z)>0.03}; },
+    waterAt(x,z){ return !!waterBodyAt(x,z); },
+    waters(){ return getWaterBodies().map(w=>({y:+w.y.toFixed(2),bed:w.bed==null?null:+w.bed.toFixed(2),carve:w.carve,n:w.p.length})); },
     carAt(x,z,ang=0){ if(!fleetMeshes) return -1; const idx=addFleetCar({type:'parked',x,z,angle:ang,speed:0,steer:0,color:'#c9cdd1',model:'Городской кроссовер',name:'Автомобиль',occupied:false}); /* dynamic resize unsupported; only call before fleet meshes */ return idx; },
     stats(){ return {buildings:W.meta.counts, colliders:colliders.length, fleet:fleet.length, dynamicCars:fleet.filter(c=>c.type==='ai').length, npcs:npcs.length, collected:state.collected.size, missionIdx:state.missionIdx, stepIdx:state.stepIdx, money:state.money, season:seasonState, el:ENV.solar?.elDeg}; }
   };

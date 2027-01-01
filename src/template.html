@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0b1018">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Копище">
 <title>Копище: Новая Боровая — 3D-игра в реальном масштабе</title>
 <meta name="description" content="3D-прогулка и открытый мир по реальной геометрии деревни Копище (Новая Боровая, Минский район): улицы, дома, частный сектор, костёл, школа, озеро, смена времён года и реальное время суток.">
 <meta property="og:title" content="Копище: Новая Боровая — 3D-игра">
@@ -104,6 +108,10 @@
     <button id="btn-view" type="button" class="round-btn glass" title="Сменить вид: третий / первый (V)" aria-label="Сменить вид">
       <svg viewBox="0 0 24 24" width="20" height="20"><path d="M12 5C6.5 5 2.7 9.1 1.5 12c1.2 2.9 5 7 10.5 7s9.3-4.1 10.5-7C21.3 9.1 17.5 5 12 5zm0 11.2A4.2 4.2 0 1 1 12 7.8a4.2 4.2 0 0 1 0 8.4zm0-6.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z" fill="currentColor"/></svg>
     </button>
+    <button id="btn-fullscreen" type="button" class="round-btn glass js-fullscreen" title="Полноэкранный режим" aria-label="Полноэкранный режим" aria-pressed="false">
+      <svg class="fs-ico-expand" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <svg class="fs-ico-shrink" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
 
     <div id="touch-controls">
       <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
@@ -143,10 +151,15 @@
         </button>
         <button id="btn-start-map" type="button" class="btn-ghost">Карта Копище</button>
         <button id="btn-start-help" type="button" class="btn-ghost">Как играть</button>
+        <button id="btn-start-fullscreen" type="button" class="btn-ghost js-fullscreen" title="Полноэкранный режим" aria-pressed="false">
+          <svg class="fs-ico-expand" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="fs-ico-shrink" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="fs-label">Полный экран</span>
+        </button>
       </div>
 
       <div class="start-facts">
-        <div><b>1 382</b><span>здания по картам</span></div>
+        <div><b>1 383</b><span>здания по картам</span></div>
         <div><b>4 912</b><span>участков улиц и дорожек</span></div>
         <div><b>24 914</b><span>жителей — крупнейшее село Беларуси</span></div>
         <div><b>13</b><span>миссий, облёт на самолёте и парашют</span></div>

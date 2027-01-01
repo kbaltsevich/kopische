@@ -36,6 +36,10 @@ await snapPlace(651, -262, 681.5, -286, 0.17, 8.6, 1500); await shot('lego-parki
 await page.evaluate(() => __K.toggleView()); await sleep(400);
 await snapPlace(1380, 818, 1413.7, 801.7, 0.12, 4.0, 1500); await shot('lego-school-197');
 await page.evaluate(() => __K.toggleView()); await sleep(300);
+// 6b. Yandex Maps check: Средняя школа № 2 д. Копище (ул. Николая Камова, 15) — new building at the Yandex pin
+await snapPlace(-760, -540, -812, -580, 0.16, 8.0, 1500); await shot('yandex-school2-kamova15');
+// 6c. Yandex Maps / photo check: Копыщанское озеро — carved basin with visible water (was hidden under land overlays)
+await snapPlace(802, 646, 853, 657, 0.08, 6.6, 1500); await shot('yandex-lake-kopytshanskoe');
 // 7. minifig front close-up (turn the camera to the character's face)
 await page.evaluate(() => { const p = __K.player; __K.teleport(38, 60, 0); p.rot = Math.PI * 0.35; const gy = __K.terrain.elev(p.x, p.z); __K.cam.yaw = p.rot; __K.cam.pitch = 0.03; __K.cam.targetDist = 3.3; __K.cam.curDist = 3.3; __K.cam.look.set(p.x, gy + 1.55, p.z); const cp = Math.cos(0.03), sp = Math.sin(0.03); const cx = p.x + Math.sin(p.rot) * cp * 3.3, cz = p.z + Math.cos(p.rot) * cp * 3.3; __K.camera.position.set(cx, Math.max(__K.terrain.elev(cx, cz) + 0.5, gy + 1.55 + sp * 3.3 + 0.25), cz); __K.camera.lookAt(__K.cam.look); });
 await sleep(900); await shot('lego-character');

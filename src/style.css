@@ -129,6 +129,15 @@ body.touch #btn-pause .menu-label{display:inline}
 body.touch.playing #btn-pause{width:auto;padding:0 14px 0 10px;gap:4px;font:700 12px/1 var(--font-b);color:#fff}
 #btn-view{position:absolute;right:320px;top:66px;display:none;width:38px;height:38px;border-radius:50%;align-items:center;justify-content:center;color:#fff;pointer-events:auto}
 body.playing #btn-view{display:inline-flex}
+/* fullscreen toggle: desktop + touch */
+#btn-fullscreen{position:absolute;right:366px;top:66px;display:none;width:38px;height:38px;border-radius:50%;align-items:center;justify-content:center;color:#fff;pointer-events:auto}
+body.playing #btn-fullscreen{display:inline-flex}
+body.no-fullscreen .js-fullscreen{display:none!important}
+.js-fullscreen .fs-ico-shrink{display:none}
+.js-fullscreen.is-on .fs-ico-shrink{display:inline}
+.js-fullscreen.is-on .fs-ico-expand{display:none}
+body.touch.playing #btn-fullscreen{right:auto;left:max(18px,env(safe-area-inset-left));top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 240px);width:40px;height:40px;background:rgba(10,16,25,.72);border:1px solid rgba(255,255,255,.2)}
+body.is-fullscreen #btn-fullscreen,body.is-fullscreen .js-fullscreen{color:#fff}
 body.touch.playing #btn-view{right:auto;left:max(18px,env(safe-area-inset-left));top:auto;bottom:calc(max(22px,env(safe-area-inset-bottom)) + 194px);width:40px;height:40px;background:rgba(10,16,25,.72);border:1px solid rgba(255,255,255,.2)}
 .round-btn{display:inline-flex;align-items:center;justify-content:center;width:42px;height:42px;border-radius:50%;color:#fff;transition:.2s}
 .round-btn:hover{background:rgba(255,255,255,.12)}
@@ -389,6 +398,7 @@ body.touch.playing #btn-pause{display:inline-flex;right:auto;left:max(18px,env(s
   #touch-buttons{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));gap:6px 8px}.tbtn{width:52px;height:52px;font-size:15px}.tbtn.small{width:44px;height:44px;font-size:15px}
   body.touch.playing #btn-pause{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 128px);width:auto;height:36px;padding:0 11px 0 8px;font-size:11px}
   body.touch.playing #btn-view{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 168px);width:36px;height:36px}
+  body.touch.playing #btn-fullscreen{left:max(16px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 206px);width:36px;height:36px}
   #prompts{top:37%;bottom:auto;width:min(80vw,420px)}.prompt{font-size:10.5px;padding:6px 10px 6px 7px}.prompt small{display:none}
   #speedo{right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 112px);width:132px;padding:7px 10px 8px;border-radius:14px}#speed-val{font-size:26px}.speed-sub{font-size:9px;margin-top:2px}.speed-bar{margin-top:5px}
   .modal.map-modal{width:100vw;height:100vh;max-height:100vh;border-radius:0}.map-wrap{margin:0 8px 8px}

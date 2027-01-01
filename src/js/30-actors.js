@@ -68,7 +68,11 @@ function resolveCircle(pos, r){
       if(pointInPolyFast(pos.x,pos.z,p)){
         let bd=1e9, bx=pos.x, bz=pos.z;
         for(let i=0;i<n;i++){ const a=p[i], b=p[(i+1)%n]; const dx=b[0]-a[0], dz=b[1]-a[1], l2=dx*dx+dz*dz; let t=l2?((pos.x-a[0])*dx+(pos.z-a[1])*dz)/l2:0; t=clamp(t,0,1); const qx=a[0]+dx*t, qz=a[1]+dz*t; const d=Math.hypot(pos.x-qx,pos.z-qz); if(d<bd){bd=d;bx=qx;bz=qz;} }
-        let ox=pos.x-bx, oz=pos.z-bz; let l=Math.hypot(ox,oz); if(l<1e-4){ ox=pos.x-c.bb[0]+0.01; oz=pos.z-c.bb[1]+0.01; l=Math.hypot(ox,oz)||1; }
+        // push OUT of the polygon: direction from the point to the nearest edge, then r+3 cm beyond the edge
+        // (the old code moved the point in the opposite direction and kept it inside large colliders, e.g. when
+        //  landing with a parachute on a roof or teleporting into a tree/building)
+        let ox=bx-pos.x, oz=bz-pos.z; let l=Math.hypot(ox,oz);
+        if(l<1e-4){ ox=pos.x-(c.bb[0]+c.bb[2])/2||0.01; oz=pos.z-(c.bb[1]+c.bb[3])/2; l=Math.hypot(ox,oz)||1; }
         pos.x=bx+ox/l*(r+0.03); pos.z=bz+oz/l*(r+0.03); moved=true; hit=true;
       } else {
         for(let i=0;i<n;i++){ const a=p[i], b=p[(i+1)%n]; const dx=b[0]-a[0], dz=b[1]-a[1], l2=dx*dx+dz*dz; let t=l2?((pos.x-a[0])*dx+(pos.z-a[1])*dz)/l2:0; t=clamp(t,0,1); const qx=a[0]+dx*t, qz=a[1]+dz*t; const ox=pos.x-qx, oz=pos.z-qz; const d=Math.hypot(ox,oz); if(d<r){ if(d<1e-4) continue; const push=(r-d); pos.x+=ox/d*push; pos.z+=oz/d*push; moved=true; hit=true; } }
@@ -259,9 +263,13 @@ function updateCamera(dt){
   }
   if(cockpitGroup) cockpitGroup.visible=false;
   let tx,ty,tz, wantDist, wantPitch;
-  if(player.inCar && player.carIdx>=0 && fleet[player.carIdx]){
+  const driving=player.inCar && player.carIdx>=0 && !!fleet[player.carIdx];
+  if(driving){
     const c=fleet[player.carIdx]; tx=c.x; ty=terrainElev(c.x,c.z)+(c.y||0)+1.35; tz=c.z; wantDist=10.6; wantPitch=0.235;
-    const targetYaw=-c.angle-Math.PI/2; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*8.5)); // camera is ALWAYS behind the car
+    // Chase camera is rigidly locked behind the car: the yaw is set from the car heading every frame (no slow lerp),
+    // the boom and look-at point are recomputed from the car each frame below. It can never slide to the side,
+    // lag behind or stay put when the car turns, reverses, drives on slopes or the frame rate drops.
+    cam.yaw=-c.angle-Math.PI/2;
     cam.targetDist=clamp(input.wheel?cam.targetDist+input.wheel*1.2:wantDist, 6.2, 15.5); if(!input.wheel) cam.targetDist=lerp(cam.targetDist, wantDist, 1-Math.exp(-dt*3.2)); cam.pitch=lerp(cam.pitch,wantPitch,1-Math.exp(-dt*6.5));
   } else {
     tx=player.x; ty=terrainElev(player.x,player.z)+player.y+1.55+(player.yOffset||0); tz=player.z; wantDist=5.7;
@@ -270,6 +278,7 @@ function updateCamera(dt){
     // walking: the camera is ALWAYS behind the character's back
     if(player.moving){ const targetYaw=player.rot+Math.PI; cam.yaw=lerpAngle(cam.yaw,targetYaw,1-Math.exp(-dt*6.5)); }
     cam.look.set(tx,ty,tz);
+    cam.boomDist=null;
   }
   if(input.wheel) input.wheel=0;
   cam.curDist=lerp(cam.curDist, cam.targetDist, 1-Math.exp(-dt*8));
@@ -282,10 +291,16 @@ function updateCamera(dt){
     if(cameraBlocked(sx,sy,sz)){ blockedAt=f; break; }
   }
   if(blockedAt>0) dist=Math.max(1.25, dist*(blockedAt-0.05));
+  if(driving){ cam.boomDist=cam.boomDist==null?dist:lerp(cam.boomDist, dist, 1-Math.exp(-dt*(blockedAt>0?26:12))); dist=cam.boomDist; }
   const px=tx+ox*dist, pz=tz+oz*dist, py=Math.max(terrainElev(px,pz)+0.5, ty+oy*dist+0.25);
-  const k=1-Math.exp(-dt*(blockedAt>0?22:15));
-  camera.position.x=lerp(camera.position.x,px,k); camera.position.y=lerp(camera.position.y,py,k); camera.position.z=lerp(camera.position.z,pz,k);
-  cam.look.x=lerp(cam.look.x,tx,1-Math.exp(-dt*20)); cam.look.y=lerp(cam.look.y,ty,1-Math.exp(-dt*20)); cam.look.z=lerp(cam.look.z,tz,1-Math.exp(-dt*20));
+  if(driving){
+    // rigid follow: position and look-at point are written directly from the car pose (zero positional lag)
+    camera.position.set(px,py,pz); cam.look.set(tx,ty,tz);
+  } else {
+    const k=1-Math.exp(-dt*(blockedAt>0?22:15));
+    camera.position.x=lerp(camera.position.x,px,k); camera.position.y=lerp(camera.position.y,py,k); camera.position.z=lerp(camera.position.z,pz,k);
+    cam.look.x=lerp(cam.look.x,tx,1-Math.exp(-dt*20)); cam.look.y=lerp(cam.look.y,ty,1-Math.exp(-dt*20)); cam.look.z=lerp(cam.look.z,tz,1-Math.exp(-dt*20));
+  }
   if(cam.shake>0.001){ cam.shake*=Math.exp(-dt*5); camera.position.x+=(Math.random()-.5)*cam.shake; camera.position.y+=(Math.random()-.5)*cam.shake; }
   camera.lookAt(cam.look);
   // dynamic FOV while driving fast

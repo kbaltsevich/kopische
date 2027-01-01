@@ -245,6 +245,7 @@ function addPSignAt(x,z,yaw,label,w=1.45,h=1.8,gy=null){
   const back=new THREE.Mesh(new THREE.BoxGeometry(w+0.12,h+0.12,0.08),MATS.legoDarkGrey||MATS.metalDark); back.position.set(0,cy,-0.01); G.add(back);
   const pole=new THREE.Mesh(new THREE.BoxGeometry(0.12,2.25,0.12),MATS.legoGrey||MATS.metalGrey); pole.position.y=1.12; G.add(pole);
   const base=new THREE.Mesh(new THREE.BoxGeometry(0.62,0.12,0.62),MATS.legoConcrete||MATS.stoneGrey); base.position.y=0.06; G.add(base);
+  addColliderCircleLocal(x,z,0,0,0.3,6,3.8);
   return G;
 }
 
@@ -467,6 +468,7 @@ function buildTrees(){
   const hash=hashStr;
   // trunks + deciduous
   dec.forEach((ti,di)=>{ const [x,z,type,sc]=list[ti]; const hsh=hash('t'+ti); const isBlossom=type==='blossom'; const gy=terrainElev(x,z);
+    addColliderCircleLocal(x,z,0,0,0.34*Math.max(0.8,sc),6,5.2); // solid trunk
     const H=(isBlossom?4.6:5.4)*sc; const yaw=(hsh%360)*DEG;
     dummy.position.set(x,gy,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(0.95*sc,H*0.62,0.95*sc); dummy.updateMatrix(); trunks.setMatrixAt(ti,dummy.matrix);
     // canopy blobs
@@ -477,6 +479,7 @@ function buildTrees(){
   });
   // conifers
   con.forEach((ti,ci)=>{ const [x,z,type,sc]=list[ti]; const hsh=hash('c'+ti); const H=7.4*sc; const yaw=(hsh%360)*DEG; const gy=terrainElev(x,z);
+    addColliderCircleLocal(x,z,0,0,0.36*Math.max(0.8,sc),6,5.2); // solid trunk
     dummy.position.set(x,gy,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(0.9*sc,H*0.55,0.9*sc); dummy.updateMatrix(); trunks.setMatrixAt(ti,dummy.matrix);
     dummy.position.set(x,gy+H*0.24,z); dummy.rotation.set(0,yaw,0); dummy.scale.set(2.25*sc,H*0.52,2.25*sc); dummy.updateMatrix(); conLayers[0].setMatrixAt(ci,dummy.matrix);
     dummy.position.set(x,gy+H*0.48,z); dummy.rotation.set(0,yaw+0.6,0); dummy.scale.set(1.55*sc,H*0.5,1.55*sc); dummy.updateMatrix(); conLayers[1].setMatrixAt(ci,dummy.matrix);
@@ -525,11 +528,28 @@ function makeGableRoofGroup(width,length,rise,roofMat,gableMat){
 function crossMesh(mat, h=1.8, scale=1){
   const g=new THREE.Group(); g.add(L_box(0.11*scale,h,0.11*scale,mat,0,h/2,0,0,false)); g.add(L_box(h*0.48*scale,0.1*scale,0.11*scale,mat,0,h*0.66,0,0,false)); return g;
 }
+// Terrain range under a circular footprint (centre + two rings): landmarks sit on the highest point
+// and get a stone foundation plinth reaching below the lowest point, so nothing ever floats on a slope.
+function terrainAround(x,z,r,n=16){
+  let mn=terrainElev(x,z), mx=mn;
+  for(let k=1;k<=2;k++){ const rr=r*k/2; for(let i=0;i<n;i++){ const a=i/n*TAU; const e=terrainElev(x+Math.cos(a)*rr, z+Math.sin(a)*rr); if(e<mn)mn=e; if(e>mx)mx=e; } }
+  return [mn,mx];
+}
+function groundPlinth(G, base, minY, shape, matName='stoneGrey', y0=0.03){
+  const depth=Math.max(1.2, base-minY+1.0), h=depth+y0, cy=y0-h/2;
+  const mat=MATS[matName]||MATS.stoneGrey; let m;
+  if(shape.r!=null) m=new THREE.Mesh(new THREE.CylinderGeometry(shape.r,shape.r,h,shape.seg||28),mat);
+  else m=new THREE.Mesh(new THREE.BoxGeometry(shape.w,h,shape.d),mat);
+  m.position.set(shape.x||0, cy+0.0, shape.z||0); if(shape.ry) m.rotation.y=shape.ry; m.castShadow=false; m.receiveShadow=true; G.add(m); return m;
+}
 function buildKostel(l){
   // Massing follows the real church of St. Francis of Assisi (photo: research/photos/kostel.jpg, Yandex Maps):
   // white walls with red-brick trim, gabled nave with a rose window facing the avenue, a tall square
   // bell tower with belfry openings and a pyramidal roof at the right of the facade, and a low monastery wing on the left.
-  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); G.rotation.y=0.32; scene.add(G);
+  const [mnK,mxK]=terrainAround(l.x,l.z,15,24);
+  const G=new THREE.Group(); G.position.set(l.x,mxK,l.z); G.rotation.y=0.32; scene.add(G);
+  // stone foundation plinth under the whole church footprint (nave, aisles, tower, monastery wing, apse, front steps)
+  groundPlinth(G, mxK, mnK, {x:-1.8, z:-1.4, w:20.8, d:23.0}, 'stoneGrey', 0.04);
   const white=MATS.churchWhite, brick=MATS.churchBrick, roof=MATS.churchRoof, gold=MATS.gold, wood=MATS.woodDark, stone=MATS.fountainStone;
   const glassW=new THREE.MeshStandardMaterial({color:'#e8bf78',emissive:'#ffbe66',emissiveIntensity:0.32,roughness:.4});
   const darkGlass=new THREE.MeshStandardMaterial({color:'#202a34',roughness:.45,metalness:.1});
@@ -649,8 +669,12 @@ function buildOrthodox(l){
   let best=1e9,ei=0,bt=0; for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length]; const dx=c[0]-a[0],dz=c[1]-a[1],l2=dx*dx+dz*dz; let t=l2?((l.x-a[0])*dx+(l.z-a[1])*dz)/l2:0; t=clamp(t,0.3,0.7); const qx=a[0]+dx*t,qz=a[1]+dz*t; const d=Math.hypot(qx-l.x,qz-l.z); if(d<best){best=d;ei=i;bt=t;} }
   const A=pts[ei], C=pts[(ei+1)%pts.length]; const dx=C[0]-A[0],dz=C[1]-A[1],L=Math.hypot(dx,dz); if(L<7) return;
   let nx=-dz/L*sgn,nz=dx/L*sgn; if((A[0]+dx*bt-b.c[0])*nx+(A[1]+dz*bt-b.c[1])*nz<0){nx=-nx;nz=-nz;}
-  const qx=A[0]+dx*bt+nx*0.12, qz=A[1]+dz*bt+nz*0.12; const gy=terrainElev(qx,qz);
+  const qx=A[0]+dx*bt+nx*0.12, qz=A[1]+dz*bt+nz*0.12;
+  // highest terrain point along the facade and the porch/ramp so the entrance group never hangs over a slope
+  const tX=dx/L, tZ=dz/L; let gy=terrainElev(qx,qz), gyMin=gy;
+  for(const [tt,off] of [[-3.2,0],[-3.2,2.6],[3.2,0],[3.2,2.6],[0,0],[0,2.6],[-1.6,2.4],[1.2,2.4]]){ const e=terrainElev(qx+tX*tt+nx*off, qz+tZ*tt+nz*off); if(e>gy) gy=e; if(e<gyMin) gyMin=e; }
   const G=new THREE.Group(); G.position.set(qx,gy,qz); G.rotation.y=Math.atan2(nx,nz); scene.add(G);
+  groundPlinth(G, gy, gyMin, {x:0.75, z:1.15, w:7.8, d:3.4}, 'fountainStone', 0.02);
   const white=MATS.churchWhite, glass=MATS.archDark, gold=MATS.gold, steel=MATS.metalGrey;
   // white-framed entrance group (door + two windows with icon, like on the Eparchy photos)
   const frame=(x,y,w,h,d=0.16)=>{ const m=L_box(w,h,d,white,x,y,0.13,0,false); m.castShadow=false; G.add(m); };
@@ -675,7 +699,9 @@ function buildOrthodox(l){
   addColliderRectLocal(qx,qz,Math.atan2(nx,nz),0.75,0.82,4.9,1.6,1.2);
 }
 function buildMemorial(l){
-  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
+  const [mnT,mxT]=terrainAround(l.x,l.z,8.9,24);
+  const G=new THREE.Group(); G.position.set(l.x,mxT,l.z); scene.add(G);
+  groundPlinth(G, mxT, mnT, {r:8.78, seg:28}, 'stoneGrey', 0.05);
   // plaza
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(8.6,8.6,0.08,28),MATS.plazaMat); pad.position.y=0.042; pad.receiveShadow=true; G.add(pad);
   const step1=L_box(9.6,0.3,4.2,MATS.stoneDark,0,0.19,0); G.add(step1); const step2=L_box(8.2,0.3,3.4,MATS.stoneGrey,0,0.49,0); G.add(step2);
@@ -700,7 +726,9 @@ function buildMemorial(l){
   addColliderRectLocal(l.x,l.z,0,0,0.2,8.2,3.5);
 }
 function buildFountain(l){
-  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
+  const [mnT,mxT]=terrainAround(l.x,l.z,9.5,28);
+  const G=new THREE.Group(); G.position.set(l.x,mxT,l.z); scene.add(G);
+  groundPlinth(G, mxT, mnT, {r:9.38, seg:32}, 'stoneGrey', 0.05);
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(9.2,9.2,0.07,32),MATS.plazaMat); pad.position.y=0.04; pad.receiveShadow=true; G.add(pad);
   const basin=new THREE.Mesh(new THREE.CylinderGeometry(5.3,5.5,0.62,36),MATS.fountainStone); basin.position.y=0.36; basin.castShadow=true; basin.receiveShadow=true; G.add(basin);
   const rim=new THREE.Mesh(new THREE.TorusGeometry(5.25,0.22,8,36),MATS.fountainStone); rim.rotation.x=Math.PI/2; rim.position.y=0.7; G.add(rim);
@@ -717,7 +745,10 @@ function buildFountain(l){
   addColliderCircleLocal(l.x,l.z,0,0,5.45,16);
 }
 function buildLos(l){
-  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); G.rotation.y=-0.72; scene.add(G); const b=MATS.bronze;
+  const [mnT,mxT]=terrainAround(l.x,l.z,3.2,16);
+  const G=new THREE.Group(); G.position.set(l.x,mxT,l.z); G.rotation.y=-0.72; scene.add(G);
+  groundPlinth(G, mxT, mnT, {w:4.7, d:2.3}, 'stoneGrey', 0.06);
+  const b=MATS.bronze;
   G.add(L_box(4.4,0.55,2.0,MATS.stoneDark,0,0.28,0)); G.add(L_box(3.9,0.14,1.5,MATS.stoneGrey,0,0.62,0));
   const body=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),b); body.scale.set(1.95,0.95,0.78); body.position.set(0,2.35,0); body.castShadow=true; G.add(body);
   const rump=new THREE.Mesh(new THREE.SphereGeometry(0.72,12,8),b); rump.position.set(-1.35,2.25,0); rump.castShadow=true; G.add(rump);
@@ -732,7 +763,10 @@ function buildLos(l){
   addColliderRectLocal(l.x,l.z,-0.72,0,0,4.5,2.1);
 }
 function buildSobaka(l){
-  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); G.rotation.y=0.4; scene.add(G); const green=new THREE.MeshStandardMaterial({color:'#6fae5a',roughness:.8});
+  const [mnT,mxT]=terrainAround(l.x,l.z,3.5,16);
+  const G=new THREE.Group(); G.position.set(l.x,mxT,l.z); G.rotation.y=0.4; scene.add(G);
+  groundPlinth(G, mxT, mnT, {r:3.32, seg:20}, 'stoneGrey', 0.05);
+  const green=new THREE.MeshStandardMaterial({color:'#6fae5a',roughness:.8});
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,0.08,20),MATS.plazaMat); pad.position.y=0.04; G.add(pad);
   // doghouse
   G.add(L_box(2.0,1.45,1.85,green,0,0.78,0)); G.add(L_box(1.6,1.0,0.12,MATS.archLight,0,0.62,0.96)); const arch=new THREE.Mesh(new THREE.CircleGeometry(0.48,16,0,Math.PI),MATS.archDark); arch.position.set(0,1.1,1.03); G.add(arch); G.add(L_box(0.96,0.55,0.1,MATS.archDark,0,0.82,1.02));
@@ -747,7 +781,9 @@ function buildSobaka(l){
   addColliderRectLocal(l.x,l.z,0.4,0.2,0,3.0,2.9);
 }
 function buildMainSquare(l){
-  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
+  const [mnT,mxT]=terrainAround(l.x,l.z,20,40); landmarkState.squareBase=mxT;
+  const G=new THREE.Group(); G.position.set(l.x,mxT,l.z); scene.add(G);
+  groundPlinth(G, mxT, mnT, {r:20.02, seg:56}, 'stoneGrey', 0.05);
   // paved plaza + decorative inner circle + compass ring
   const pad=new THREE.Mesh(new THREE.CylinderGeometry(20,20,0.07,56),MATS.plazaMat); pad.position.y=0.035; pad.receiveShadow=true; G.add(pad);
   const inner=new THREE.Mesh(new THREE.CylinderGeometry(8.2,8.2,0.085,44),MATS.pavingDarkMat); inner.position.y=0.041; inner.receiveShadow=true; G.add(inner);
@@ -783,18 +819,29 @@ function buildMainSquare(l){
   for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.PI/4; const u=Math.cos(a)*13.1, v=Math.sin(a)*13.1; G.add(L_box(0.13,3.5,0.13,MATS.lampPole,u,1.75,v)); G.add(L_box(0.34,0.42,0.34,MATS.lampHead,u,3.52,v)); }
 }
 function buildPropeller(l){
-  const G=new THREE.Group(); G.position.set(l.x,terrainElev(l.x,l.z),l.z); scene.add(G);
-  const pad=new THREE.Mesh(new THREE.CylinderGeometry(5.8,5.8,0.1,24),MATS.playMulti); pad.position.y=0.042; pad.receiveShadow=true; G.add(pad);
+  const [mnT,mxT]=terrainAround(l.x,l.z,8.4,28);
+  const G=new THREE.Group(); G.position.set(l.x,mxT,l.z); scene.add(G);
+  groundPlinth(G, mxT, mnT, {r:5.95, seg:28}, 'stoneGrey', 0.05);
+  groundPlinth(G, mxT, mnT, {x:2.8, z:-1.4, w:5.4, d:4.2, ry:0.6}, 'stoneGrey', 0.05);
+  const pad=new THREE.Mesh(new THREE.CylinderGeometry(5.8,5.8,0.14,24),MATS.playMulti); pad.position.y=0.07; pad.receiveShadow=true; G.add(pad);
   G.add(L_box(1.35,0.5,1.35,MATS.stoneDark,0,0.3,0)); G.add(L_mesh(new THREE.CylinderGeometry(0.16,0.24,4.6,10),MATS.metalGrey,0,2.8,0));
   const hub=L_mesh(new THREE.SphereGeometry(0.38,12,8),MATS.toyYellow,0,5.15,0); G.add(hub);
   const prop=new THREE.Group(); prop.position.set(0,5.15,0.08); G.add(prop);
   for(let i=0;i<3;i++){ const blade=L_box(0.34,2.25,0.08,i%2?MATS.toyRed:MATS.archLight,0,0,0); blade.geometry.translate(0,1.25,0); blade.rotation.z=i*TAU/3; prop.add(blade); }
   landmarkState.propeller=prop;
-  // small climbing plane + slide
-  const plane=new THREE.Group(); plane.position.set(2.8,0.2,-1.4); plane.rotation.y=0.6; G.add(plane);
+  // small climbing plane + slide, both standing on real LEGO struts and posts (no floating parts)
+  const plane=new THREE.Group(); plane.position.set(2.8,0.0,-1.4); plane.rotation.y=0.6; G.add(plane);
+  for(const [sx,sz] of [[-1.45,-0.34],[-1.45,0.34],[1.15,-0.34],[1.15,0.34]]) plane.add(L_box(0.12,1.12,0.12,MATS.toyBlue,sx,0.56,sz));
+  plane.add(L_box(0.14,1.3,0.14,MATS.toyBlue,-1.8,0.65,0));
   plane.add(L_box(4.0,0.28,0.9,MATS.toyYellow,0,1.2,0)); plane.add(L_box(1.2,0.95,0.9,MATS.toyBlue,-0.4,1.75,0)); plane.add(L_box(1.6,0.16,2.7,MATS.toyRed,0.3,1.25,0)); plane.add(L_box(1.0,0.9,0.12,MATS.toyBlue,-1.8,1.75,0));
   const slide=L_box(0.85,0.1,3.3,MATS.toyRed,-2.8,0.95,2.2); slide.rotation.x=-0.55; slide.rotation.y=0.5; G.add(slide);
+  // support posts under the upper end of the slide + a start platform
+  G.add(L_box(0.16,1.72,0.16,MATS.toyYellow,-2.13,0.88,3.43)); G.add(L_box(0.16,1.72,0.16,MATS.toyYellow,-1.55,0.88,3.75));
+  G.add(L_box(1.1,0.12,1.0,MATS.toyBlue,-1.85,1.76,3.6));
+  for(let k=0;k<4;k++) G.add(L_box(0.95,0.1,0.32,MATS.toyYellow,-1.8+k*0.02,0.3+k*0.42,4.25+k*0.26));
   addColliderCircleLocal(l.x,l.z,0,0,0.9,8);
+  addColliderRectLocal(l.x,l.z,0.6,2.8,-1.4,4.4,2.6,2.6);
+  addColliderRectLocal(l.x,l.z,0.5,-2.3,2.9,1.8,4.0,1.9);
 }
 function buildMural(l, variant){
   const bid=nearestBuildingFastForMural(l.x,l.z); if(bid<0) return; const b=W.buildings[bid]; const pts=b.p; const sgn=signedArea2(pts)>0?-1:1;
@@ -872,9 +919,10 @@ function buildSpecialParkings(){
   for(const su of [-1,1]){ let q=Wp(su*hu,0); addBox('legoLightGrey', q[0], H+pH/2, q[1], 0.26, pH, 2*hv+0.34, rot, 2.4); q=Wp(su*hu,0); addBox('legoOrange', q[0], H+pH+0.09, q[1], 0.32, 0.18, 2*hv+0.40, rot, 2.4); }
   // low-poly LEGO cars on both parking decks
   const carCols=['legoRed','legoBlue','legoWhite','legoYellow','legoGreen','legoGrey','legoOrange'];
-  const putCar=(u,v,alongU,deckY,ci)=>{ const q=Wp(u,v); const body=carCols[ci%carCols.length]; const bodyMat=body;
+  const putCar=(u,v,alongU,deckY,ci,solid=false)=>{ const q=Wp(u,v); const body=carCols[ci%carCols.length]; const bodyMat=body;
     if(alongU){ addBox(bodyMat,q[0],deckY+0.42,q[1],3.9,0.62,1.72,rot,1.5); addBox('legoGlass',q[0],deckY+0.93,q[1],2.05,0.48,1.55,rot,1.5); addBox(bodyMat,q[0],deckY+1.21,q[1],1.95,0.10,1.58,rot,1.5); }
     else { addBox(bodyMat,q[0],deckY+0.42,q[1],1.72,0.62,3.9,rot,1.5); addBox('legoGlass',q[0],deckY+0.93,q[1],1.55,0.48,2.05,rot,1.5); addBox(bodyMat,q[0],deckY+1.21,q[1],1.58,0.10,1.95,rot,1.5); }
+    if(solid) addColliderRectLocal(q[0],q[1],rot,0,0,alongU?4.0:1.9,alongU?1.9:4.0,1.7);
   };
   let ci=0; for(const deckY of [3.16,6.39]){
     for(const sv of [-1,1]) for(const k of [-1,1]) putCar(k*hu0*0.45, sv*(hv0+ring/2), true, deckY, ci++);
@@ -903,6 +951,18 @@ function buildSpecialParkings(){
   for(let k=-1;k<=1;k++){ addBox(k===0?'legoWhite':'legoRed', bx+tx*k*1.45, 1.08, bz+tz*k*1.45, sideU?0.12:1.42, 0.14, sideU?1.42:0.12, rot, 1.5); }
   addBox('legoYellow', bx+tx*2.38, 0.66, bz+tz*2.38, 0.28, 1.32, 0.28, rot, 1.5);
   addBox('legoDarkGrey', bx+tx*2.38, 0.18, bz+tz*2.38, 0.5, 0.36, 0.5, rot, 1.5);
+  addColliderCircleLocal(bx+tx*2.38, bz+tz*2.38, 0, 0, 0.34, 8, 1.6);
+  // solid podium structure: perimeter walls (with a gate gap ~6.4 m on the road-facing side), columns and parked cars
+  { const gap=3.2, wh=H+1.0, wT=0.44;
+    for(const su of [-1,1]){ if(sideU && su===sgn){ // gate side: two wall pieces along v
+        const L1=hv-gap; if(L1>0.5){ addColliderRectLocal(ob.x,ob.z,rot, su*hu, -(gap+L1/2), wT, L1, wh); addColliderRectLocal(ob.x,ob.z,rot, su*hu, (gap+L1/2), wT, L1, wh); }
+      } else addColliderRectLocal(ob.x,ob.z,rot, su*hu, 0, wT, 2*hv, wh); }
+    for(const sv of [-1,1]){ if(!sideU && sv===sgn){
+        const L2=hu-gap; if(L2>0.5){ addColliderRectLocal(ob.x,ob.z,rot, -(gap+L2/2), sv*hv, L2, wT, wh); addColliderRectLocal(ob.x,ob.z,rot, (gap+L2/2), sv*hv, L2, wT, wh); }
+      } else addColliderRectLocal(ob.x,ob.z,rot, 0, sv*hv, 2*hu, wT, wh); }
+    for(let i=0;i<=colsU;i++){ const u=-hu+(2*hu)*i/colsU; for(const sv of [-1,1]) addColliderRectLocal(ob.x,ob.z,rot, u, sv*hv, 0.66, 0.66, wh); }
+    for(let iv=1;iv<colsV;iv++){ const v=-hv+(2*hv)*iv/colsV; for(const su of [-1,1]) addColliderRectLocal(ob.x,ob.z,rot, su*hu, v, 0.66, 0.66, wh); }
+  }
   // surface guest parking in front of the podium (as seen on the Yandex panorama of Подгорная 21В)
   const off=hu+7.8; const lotC=sideU?Wp(sgn*off,0):Wp(0,sgn*off);
   let lotOk=lotC[0]>PLAY.minX+14&&lotC[0]<PLAY.maxX-14&&lotC[1]>PLAY.minZ+14&&lotC[1]<PLAY.maxZ-14;
@@ -911,7 +971,7 @@ function buildSpecialParkings(){
   if(lotOk){
     addBox('legoAsphalt', lotC[0], 0.06, lotC[1], sideU?15.8:9.0, 0.10, sideU?9.0:15.8, rot, 3.5);
     for(let k=0;k<=6;k++){ const s=-7.5+k*2.5; const q=sideU?Wp(sgn*off+s,0):Wp(0,sgn*off+s); addBox('legoWhite', q[0], 0.135, q[1], sideU?0.12:7.4, 0.028, sideU?7.4:0.12, rot, 2); }
-    for(let k=0;k<4;k++){ const s=-6.25+k*2.5; if(sideU) putCar(sgn*off+s, 0, false, 0.15, k+2); else putCar(0, sgn*off+s, true, 0.15, k+2); }
+    for(let k=0;k<4;k++){ const s=-6.25+k*2.5; if(sideU) putCar(sgn*off+s, 0, false, 0.15, k+2, true); else putCar(0, sgn*off+s, true, 0.15, k+2, true); }
     // P sign at the lot corner by the podium
     const sp=sideU?Wp(sgn*(off+3.3),7.9):Wp(7.9,sgn*(off+3.3)); addPSignAt(sp[0],sp[1],yaw,'ПАРКОВКА 21В',1.2,1.5);
   }
@@ -953,6 +1013,7 @@ function buildInstitutionFences(){
     for(let i=0;i<p.length;i++){ const a=p[i], b=p[(i+1)%p.length]; const dx=b[0]-a[0], dz=b[1]-a[1], L=Math.hypot(dx,dz); if(L<0.5) continue; const n=Math.max(1,Math.round(L/3.0)); const ux=dx/L, uz=dz/L, ang=Math.atan2(-uz,ux);
       for(let s=0;s<n;s++){ const t0=s/n,t1=(s+1)/n; const mx=a[0]+dx*(t0+t1)/2, mz=a[1]+dz*(t0+t1)/2; const rd=nearestDriveRoadInfo(mx,mz,26); if(rd&&rd.d<6.2) continue; // driveway / entrance gap
         const segLen=L*(t1-t0); addBox(mats[k%2], mx, 0.55, mz, Math.max(0.6,segLen-0.18), 0.95, 0.24, ang, 2.2);
+        addColliderRectLocal(mx, mz, ang, 0, 0, Math.max(0.6,segLen-0.18), 0.34, 1.9);
         if(k%2===0){ const px=a[0]+dx*t0, pz=a[1]+dz*t0; addBox('legoBrickRed', px, 0.78, pz, 0.42, 1.56, 0.42, ang, 1.8); }
         // LEGO studs on every fence post cap
         if(k%3===0){ const px=a[0]+dx*t0, pz=a[1]+dz*t0; addBox('legoWhite', px, 1.60, pz, 0.26, 0.08, 0.26, ang, 1); }
@@ -977,8 +1038,14 @@ function buildMarkersAndCollectibles(){
   ]);
   pg.setAttribute('position',new THREE.BufferAttribute(v,3)); pg.computeVertexNormals();
   for(const c of W.collectibles){
-    const m=new THREE.Mesh(pg,MATS.paperPlane); m.position.set(c.x,terrainElev(c.x,c.z)+1.45,c.z); m.scale.setScalar(0.95); m.castShadow=true; scene.add(m);
-    collectibleMeshes.push({data:c,mesh:m,collected:false,baseY:1.45});
+    // LEGO launch stand: base plate, post and a studded cap; the paper plane hovers just above the stud (no floating pickups)
+    addBox('legoDarkGrey', c.x, 0.05, c.z, 0.62, 0.10, 0.62, 0, 1.6);
+    addBox('legoLightGrey', c.x, 0.70, c.z, 0.30, 1.30, 0.30, 0, 1.6);
+    addBox('legoWhite', c.x, 1.42, c.z, 0.44, 0.12, 0.44, 0, 1.6);
+    addBox('legoYellow', c.x, 1.56, c.z, 0.24, 0.18, 0.24, 0, 1.6);
+    addColliderCircleLocal(c.x,c.z,0,0,0.34,8,1.7);
+    const m=new THREE.Mesh(pg,MATS.paperPlane); m.position.set(c.x,terrainElev(c.x,c.z)+2.14,c.z); m.scale.setScalar(0.95); m.castShadow=true; scene.add(m);
+    collectibleMeshes.push({data:c,mesh:m,collected:false,baseY:2.14});
   }
 }
 

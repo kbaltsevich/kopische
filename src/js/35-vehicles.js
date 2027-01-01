@@ -97,6 +97,7 @@ function speedForClass(c){ return c==='secondary'?11.2:c==='tertiary'?10.2:c==='
 // ---------- parked cars ----------
 function parkingSpotFree(x,z,minD=2.45){
   if(x<PLAY.minX+8||x>PLAY.maxX-8||z<PLAY.minZ+8||z>PLAY.maxZ-8) return false;
+  if(waterBodyAt(x,z)) return false; // never park in a lake or pond
   if(!isFreeSpot(x,z,1.36)) return false;
   for(const c of fleet){ if(Math.hypot(c.x-x,c.z-z)<minD) return false; }
   return true;
@@ -204,7 +205,10 @@ function updatePlayerCar(dt){
   c.angle += c.steer * (c.speed/2.7) * dt * (hand?1.25:1.0);
   const dx=Math.cos(c.angle)*c.speed*dt, dz=-Math.sin(c.angle)*c.speed*dt;
   const steps=Math.max(1, Math.ceil(Math.abs(c.speed)*dt/0.24)); let crashed=false;
+  const ox=c.x, oz=c.z;
   for(let s=0;s<steps;s++){ c.x+=dx/steps; c.z+=dz/steps; if(collideCarAt(c)){ crashed=true; break; } }
+  // cars cannot drive into lakes/ponds (the player on foot can wade in)
+  if(waterBodyAt(c.x,c.z) && !waterBodyAt(ox,oz)){ c.x=ox; c.z=oz; c.speed=0; crashed=true; }
   if(crashed){ const impact=Math.abs(c.speed); c.speed=-c.speed*0.22; cam.shake=Math.min(0.5, 0.08+impact*0.012); if(impact>5) sfx('bad'); }
   // collide with other vehicles (circle approx)
   let bumped=false;
@@ -219,7 +223,7 @@ function nearestVehicle(x,z,maxD=3.8){
 function enterCar(idx){
   if(player.inCar) return; if(idx<0||!fleet[idx]) return; const c=fleet[idx];
   player.inCar=true; player.carIdx=idx; c.type='player'; c.speed=0; c.steer=0; c.prevSpeed=0; playerRoot.visible=false;
-  cam.targetDist=10.4; cam.curDist=Math.max(cam.curDist,8.5); cam.pitch=0.235; cam.yaw=-c.angle-Math.PI/2; input.lastMouseMove=nowSec()-3;
+  cam.targetDist=10.6; cam.curDist=Math.max(cam.curDist,8.5); cam.boomDist=null; cam.pitch=0.235; cam.yaw=-c.angle-Math.PI/2; cam.look.set(c.x,terrainElev(c.x,c.z)+1.35,c.z); input.lastMouseMove=nowSec()-3;
   setPromptsDirty(); sfx('click'); showToast('За рулём: <b>'+c.model+'</b> · F — выйти, Space — ручник', 'cyan', 2800);
 }
 function exitCar(){
@@ -231,7 +235,7 @@ function exitCar(){
   if(!spot){ const t={x:c.x,z:c.z}; resolveCircle(t,0.6); spot=[t.x,t.z]; }
   c.speed=0; c.type='parked'; c.steer=0; updateCarInstance(player.carIdx);
   player.inCar=false; player.carIdx=-1; player.x=spot[0]; player.z=spot[1]; player.y=0; player.vy=0; player.grounded=true; player.vx=0; player.vz=0; resolveCircle(player,0.36);
-  playerRoot.visible=true; cam.targetDist=5.7; setPromptsDirty(); sfx('click');
+  playerRoot.visible=true; cam.targetDist=5.7; cam.boomDist=null; cam.yaw=player.rot+Math.PI; cam.pitch=0.2; cam.look.set(player.x,terrainElev(player.x,player.z)+1.55,player.z); setPromptsDirty(); sfx('click');
 }
 function updateCarLights(night){
   if(!fleetMeshes) return; MATS.carHead.emissiveIntensity=night*2.8; MATS.carTail.emissiveIntensity=night*1.9;
