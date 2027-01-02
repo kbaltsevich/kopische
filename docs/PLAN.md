@@ -73,8 +73,8 @@
 - [x] Смена персонажа через паузу без потери прогресса.
 
 ## Этап 9. Публикация и документация — готово
-- [x] Репозиторий `kbaltsevich/kopische`, ветка `main`.
-- [x] GitHub Pages: https://kbaltsevich.github.io/kopische/ (HTTPS, сборка из `main`).
+- [x] Репозиторий `indbltsvch/kopische` (прежний владелец `kbaltsevich` переименован в `Indbltsvch`), ветка `main`.
+- [x] GitHub Pages: https://indbltsvch.github.io/kopische/ (HTTPS, сборка из `main`; старая ссылка `kbaltsevich.github.io/kopische/` больше не работает).
 - [x] Пошаговые коммиты с подробными описаниями.
 - [x] README с управлением, миссиями, скриншотами и инструкцией сборки.
 - [x] Финальный прогон всех автотестов: playtest 51/51, mobile 48/48, holiday 8/8, smoke и live-check — без ошибок.

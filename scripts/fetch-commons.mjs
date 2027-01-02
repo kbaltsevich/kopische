@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 const outDir='research/photos/commons'; fs.mkdirSync(outDir,{recursive:true});
-const UA={'User-Agent':'Kopische3D/1.0 (open-source research; github kbaltsevich)'};
+const UA={'User-Agent':'Kopische3D/1.0 (open-source research; github indbltsvch)'};
 const api='https://commons.wikimedia.org/w/api.php';
 async function get(params){const u=new URL(api); for(const [k,v] of Object.entries(params)) u.searchParams.set(k,v); const r=await fetch(u,{headers:UA}); if(!r.ok) throw new Error('HTTP '+r.status); return r.json();}
 let members=[], cont=null;
